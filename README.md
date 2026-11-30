@@ -5,9 +5,9 @@ A disassembly of the Zuma game for a VT369-based plug & play / handheld
 It rebuilds into a ROM that is **byte-identical** to the original.
 
 <!-- progress:begin -->
-**Disassembly progress: 98%**
+**Disassembly progress: 100%**
 
-`█████████████████████████████░`
+`██████████████████████████████`
 
 Byte-identical rebuild: yes. Details and how the percentage is computed: [STATUS.md](STATUS.md).
 <!-- progress:end -->
@@ -91,10 +91,14 @@ Code for the sound CPU, which does not decrypt, lives in segments whose names en
 
 ## Conventions
 
-- Auto-generated labels: `sub_XXXX` (called subroutine), `L_XXXX` (branch or
-  jump target), `D_XXXX` (data), `unused_XXXX` (code nothing refers to).
-  Replace them with real names using `tools/rename.py` as routines are
-  understood.
+- Every routine, table and variable has a name; branch targets inside a
+  routine are ca65 local labels (`@ball_loop`, `@done`). Code nothing refers
+  to is named `unused_*`. `tools/rename.py` renames symbols everywhere.
+- The source is shiftable: no addresses are hard-coded. Tables of data
+  addresses are computed from the data labels in `src/prg_data.s`
+  (bank = label >> 13, address = $8000 + (label & $1FFF)), 8 KiB alignment
+  comes from the linker config, and unused space is linker fill. Code and data
+  can grow or move; the SHA-1 check then reports a different ROM, as it should.
 - Unused code is enclosed between `; UNUSED` and `; ---- end of unused code ----`.
 - Absolute-mode operands below $100 are written `a:$xx` so ca65 keeps the
   original 3-byte encoding.

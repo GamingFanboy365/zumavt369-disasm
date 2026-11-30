@@ -198,7 +198,7 @@ static void PickNextColor(void)
     }
 }
 
-static void back_to_play(void)          /* L_C7E6 / L_C84F / L_CA03 */
+static void back_to_play(void)          /* State_Pop @too_short, State_Remove @too_short, State_CloseGap @back_to_play */
 {
     GameState = GS_PLAY;
     ShotState = 2;

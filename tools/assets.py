@@ -12,6 +12,10 @@ four palettes, each stage's background, and each path drawn over it.  With
 --adpcm-table (or the ADPCM_TABLE environment variable) it also decodes
 each sample to sound/sampleN.wav; see tools/adpcm.py for the table file.
 
+Regions may change size: the code finds them through labels.  If a
+path's length changes, update PathEndTable in src/bank3e.s (the point where
+the chain is lost) to match.
+
 Samples: if sound/sampleN.wav exists and still decodes-equal to
 sampleN.adpcm, the build uses the .adpcm bytes unchanged (several encodings
 give the same sound, so this keeps the ROM identical).  If the WAV was edited,
@@ -310,10 +314,11 @@ def build(root, outdir):
                     data = build_sample(src, name)
             except (ValueError, OSError) as e:
                 raise SystemExit('assets: %s: %s' % (src, e))
-            if len(data) != size and kind != 'adpcm':
-                # Fixed sizes: the code points at these regions by address.
-                # (Samples are found through labels and may change size.)
-                raise SystemExit('assets: %s is %d bytes, must be %d' % (src, len(data), size))
+            # The code finds every region through its label (src/prg_data.s), so
+            # regions may change size.  Only the formats themselves fix sizes:
+            # a nametable is always 1 KiB, a path has 2 bytes per step.
+            if kind == 'path' and len(data) % 2:
+                raise SystemExit('assets: %s: odd number of bytes' % src)
         write(os.path.join(outdir, name + '.bin'), data)
     write(os.path.join(outdir, '.built'), 'ok\n')
 

@@ -101,6 +101,11 @@ Score           = $0108 ; [4]   ; score, 4 decimal digits, ones digit first
 PathY           = $010C         ; GetPathXY result: Y
 PathX           = $010D         ; GetPathXY result: X
 
+; ---- unused RAM (cleared by ClearRAM, never used) ----------------------------
+ZeroPage        = $00 ; [256]   ; ClearRAM clears page 0 through this name
+FreeRAM_0400    = $0400 ; [1024] ; UNUSED: $0400-$07FF
+FreeRAM_0C00    = $0C00 ; [1023] ; UNUSED: $0C00-$0FFE
+
 ; ---- unused effect objects (only read by unused_MatchEffect, never written) ---------
 FX_Obj0         = $06C8 ; [18]  ; UNUSED
 FX_Obj1         = $06DA ; [18]  ; UNUSED

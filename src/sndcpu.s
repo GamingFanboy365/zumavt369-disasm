@@ -468,7 +468,7 @@ Snd_Reset:
         lda     #$00
         ldx     #$00
 snd_clear:
-        sta     $00,x
+        sta     Snd_ZeroPage,x
         sta     Snd_Code,x
         sta     Snd_Code+$100,x
         sta     Snd_Code+$200,x
@@ -555,7 +555,7 @@ snd_chan_loops:
         asl     a
         tay
         lda     #$30                    ; BUG: meant Snd_ADPCM+5,y (position = 48), but $4805
-        sta     $4805,y                 ; is the main CPU's address for it; on the sound CPU
+        sta     SndMB_ADPCM+5,y         ; is the main CPU's address for it; on the sound CPU
                                         ; it is ROM, so the write does nothing.  Harmless:
                                         ; a finished sample already ends at position 48.
         lda     Snd_Active
@@ -572,6 +572,5 @@ Snd_DriverEnd:
         .res    $400 - (Snd_DriverEnd - Snd_DriverStart), $00
 
 
-.segment "BANK3E_TAIL"
-; $D858-$DFFF: zero fill (unused space at the end of bank $3E)
-        .res    $07A8, $00
+; The rest of bank $3E ($D858-$DFFF in the original) is unused; ld65 fills it
+; with zeros.

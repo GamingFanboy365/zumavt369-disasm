@@ -12,6 +12,11 @@ make dump       # extract everything + previews into dump/ (does not touch asset
 python3 tools/assets.py report baserom.nes    # tile / sprite usage
 ```
 
+Ranges are those of the original ROM. The code finds every region through
+its label in `src/prg_data.s`, so edited regions may change size and move. Only the
+formats fix some sizes (a nametable is 1 KiB). If a path's length changes,
+update its entry in `PathEndTable` (`src/bank3e.s`).
+
 | ROM range | Region | Editable file |
 |---|---|---|
 | $00000-$01FFF | sprite graphics | `gfx/sprites.png` |

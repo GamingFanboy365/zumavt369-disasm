@@ -17,7 +17,7 @@ LCD_Init:
         jsr     LCD_SetupPPURegs
         ldy     #$00
         ldx     #$00
-L_C00A:
+@send_table:
         lda     #$00
         jsr     LCD_SetBusHigh
         lda     LCD_InitTable,y
@@ -32,15 +32,15 @@ L_C00A:
         jsr     LCD_StrobeB
         iny
         cpy     #$AB
-        bne     L_C00A
+        bne     @send_table
         nop
         nop
         nop
         nop
-L_C032:
+@wait_vblank:
         lda     PPUSTATUS
         and     #$80
-        beq     L_C032
+        beq     @wait_vblank
         lda     VT_GPIO_414A
         ora     #$02
         sta     VT_GPIO_414A
@@ -274,11 +274,11 @@ LCD_SetupPPURegs:
 DelayLoop:
         ldx     #$00
         ldy     #$2A
-L_C246:
+@loop:
         dex
-        bne     L_C246
+        bne     @loop
         dey
-        bne     L_C246
+        bne     @loop
         rts
 
 
@@ -429,7 +429,7 @@ Reset:
         sta     VT_PRGA000
         lda     LCDReadyFlag
         cmp     #$55
-        beq     L_C421
+        beq     @lcd_ready
         jsr     LCD_Init
         lda     #$88
         sta     VT_PRG_MODE
@@ -437,7 +437,7 @@ Reset:
         sta     VT_4165
         lda     #$00
         sta     VT_41B4
-L_C421:
+@lcd_ready:
         jsr     Sound_Init
         jmp     ColdStart
 
@@ -449,10 +449,10 @@ ColdStart:
         jsr     ClearRAM
         jsr     ClearRAM3000AndOAM
         lda     RandomSeed
-        bne     L_C441
+        bne     @seed_ok
         lda     #$5A
         sta     RandomSeed
-L_C441:
+@seed_ok:
         lda     #$00
         sta     Level
         lda     #$00
@@ -481,10 +481,10 @@ StartLevel:
         jsr     DMA_LoadPalette2
         ldx     #$00
         lda     #$FF
-L_C480:
+@clear_flags:
         sta     BallFlag,x
         inx
-        bne     L_C480
+        bne     @clear_flags
         lda     #$01
         sta     StepDelay
         lda     #$00
@@ -542,10 +542,10 @@ MainLoop_GameOver:
         jsr     Sound_PlayCh1
         lda     #$00
         sta     FrameCounter
-L_C4F7:
+@wait:
         lda     FrameCounter
         cmp     #$80
-        bcc     L_C4F7
+        bcc     @wait
         jmp     ColdStart
 
 
@@ -626,10 +626,10 @@ IRQ:
 DrawGameOver_Dead:
         lda     MainLoop_GameOver
         cmp     #$02
-        beq     L_C561
+        beq     @draw
         rts
 
-L_C561:
+@draw:
         lda     #<MSpr_GameOver
         sta     MSpr_Ptr
         lda     #>MSpr_GameOver
@@ -654,6 +654,13 @@ L_C561:
         rts
 
 
+; HUD cells in the nametable (through the VT369 window): the digits are two
+; tiles high, tops in row 25 and bottoms in row 26.
+HUD_LEVEL_TOP   = VT_NTWIN + 25 * 32 + 6        ; level: 2 digits
+HUD_LEVEL_BOT   = VT_NTWIN + 26 * 32 + 6
+HUD_SCORE_TOP   = VT_NTWIN + 25 * 32 + 24       ; score: 4 digits, thousands first
+HUD_SCORE_BOT   = VT_NTWIN + 26 * 32 + 24
+
 ; Write the level number and score digits straight into nametable VRAM
 ; through the VT369 $3000-$3FFF window (two tile rows per digit).
 DrawHUD:
@@ -662,46 +669,46 @@ DrawHUD:
         adc     #$01
         sta     Tmp0
         ldx     #$00
-L_C597:
+@tens_loop:
         lda     Tmp0
         cmp     #$0A
-        bcc     L_C5A6
+        bcc     @draw
         sec
         sbc     #$0A
         sta     Tmp0
         inx
-        jmp     L_C597
+        jmp     @tens_loop
 
-L_C5A6:
+@draw:
         lda     HUDDigitTop,x
-        sta     $3326
+        sta     HUD_LEVEL_TOP
         lda     HUDDigitBottom,x
-        sta     $3346
+        sta     HUD_LEVEL_BOT
         ldx     Tmp0
         lda     HUDDigitTop,x
-        sta     $3327
+        sta     HUD_LEVEL_TOP+1
         lda     HUDDigitBottom,x
-        sta     $3347
+        sta     HUD_LEVEL_BOT+1
         ldx     Score+3
         lda     HUDDigitTop,x
-        sta     $3338
+        sta     HUD_SCORE_TOP
         lda     HUDDigitBottom,x
-        sta     $3358
+        sta     HUD_SCORE_BOT
         ldx     Score+2
         lda     HUDDigitTop,x
-        sta     $3339
+        sta     HUD_SCORE_TOP+1
         lda     HUDDigitBottom,x
-        sta     $3359
+        sta     HUD_SCORE_BOT+1
         ldx     Score+1
         lda     HUDDigitTop,x
-        sta     $333A
+        sta     HUD_SCORE_TOP+2
         lda     HUDDigitBottom,x
-        sta     $335A
+        sta     HUD_SCORE_BOT+2
         ldx     Score
         lda     HUDDigitTop,x
-        sta     $333B
+        sta     HUD_SCORE_TOP+3
         lda     HUDDigitBottom,x
-        sta     $335B
+        sta     HUD_SCORE_BOT+3
         rts
 
 
@@ -733,10 +740,10 @@ DrawPathHole:
 State_Intro:
         lda     GameState
         cmp     #GS_INTRO
-        beq     L_C630
+        beq     @active
         rts
 
-L_C630:
+@active:
         lda     #<MSpr_LevelBanner
         sta     MSpr_Ptr
         lda     #>MSpr_LevelBanner
@@ -769,17 +776,17 @@ L_C630:
         adc     #$01
         sta     Tmp0
         ldx     #$00
-L_C66D:
+@tens_loop:
         lda     Tmp0
         cmp     #$0A
-        bcc     L_C67C
+        bcc     @digits
         sec
         sbc     #$0A
         sta     Tmp0
         inx
-        jmp     L_C66D
+        jmp     @tens_loop
 
-L_C67C:
+@digits:
         txa
         asl     a
         tax
@@ -795,7 +802,7 @@ L_C67C:
         inc     IntroTimer
         lda     IntroTimer
         cmp     #$80
-        bcc     L_C6BE
+        bcc     @done
         lda     #$00
         sta     IntroTimer
         sta     GameState
@@ -810,7 +817,7 @@ L_C67C:
         sta     OAM_Y+7
         lda     #$03
         jsr     Sound_PlayCh2
-L_C6BE:
+@done:
         rts
 
 ; UNUSED data: tile numbers of the HUD progress bar at its fill levels, top
@@ -861,36 +868,36 @@ MSpr_GameOver:                          ; ... and, sharing the table, the
 State_FindMatch:
         lda     GameState
         cmp     #GS_FINDMATCH
-        beq     L_C738
+        beq     @active
         rts
 
-L_C738:
+@active:
         ldx     BallIndex
         lda     BallColor,x
         sta     Tmp0
-L_C73F:
+@scan_front:
         dex
         lda     BallColor,x
         cmp     Tmp0
-        bne     L_C750
+        bne     @front_done
         lda     #$FE
         sta     BallFlag,x
         cpx     #$FF
-        bne     L_C73F
-L_C750:
+        bne     @scan_front
+@front_done:
         inx
         stx     MatchStart
         ldx     BallIndex
-L_C755:
+@scan_back:
         lda     BallColor,x
         cmp     Tmp0
-        bne     L_C766
+        bne     @back_done
         lda     #$FE
         sta     BallFlag,x
         inx
         cpx     BallCount
-        bne     L_C755
-L_C766:
+        bne     @scan_back
+@back_done:
         stx     MatchEnd
         lda     Tmp0
         sta     MatchColor
@@ -905,37 +912,37 @@ L_C766:
 State_Pop:
         lda     GameState
         cmp     #GS_POP1
-        beq     L_C780
+        beq     @active
         cmp     #GS_POP2
-        beq     L_C780
+        beq     @active
         cmp     #GS_POP3
-        beq     L_C780
+        beq     @active
         rts
 
-L_C780:
+@active:
         lda     BallCount
-        bcs     L_C787
-        jmp     L_C7E6
+        bcs     @check_run
+        jmp     @too_short
 
-L_C787:
+@check_run:
         lda     MatchEnd
         sec
         sbc     MatchStart
         cmp     #$03
-        bcs     L_C793
-        jmp     L_C7E6
+        bcs     @animate
+        jmp     @too_short
 
-L_C793:
+@animate:
         lda     MatchStart
         sec
         sbc     #$01
         sta     Tmp0
         ldx     MatchEnd
         dex
-L_C79D:
+@ball_loop:
         lda     BallFlag,x
         cmp     #$FF
-        beq     L_C7D2
+        beq     @next_ball
         lda     BallPosLo,x
         sta     PathPos
         lda     BallPosHi,x
@@ -956,21 +963,21 @@ L_C79D:
         sec
         sbc     #$08
         sta     BallSprY,x
-L_C7D2:
+@next_ball:
         dex
         cpx     Tmp0
-        bne     L_C79D
+        bne     @ball_loop
         inc     AnimTimer
         lda     AnimTimer
         cmp     #$04
-        bne     L_C7E5
+        bne     @done
         lda     #$00
         sta     AnimTimer
         inc     GameState
-L_C7E5:
+@done:
         rts
 
-L_C7E6:
+@too_short:
         lda     #GS_PLAY
         sta     GameState
         lda     #$02
@@ -984,35 +991,35 @@ L_C7E6:
 State_Remove:
         lda     GameState
         cmp     #GS_REMOVE
-        beq     L_C7F9
+        beq     @active
         rts
 
-L_C7F9:
+@active:
         lda     MatchEnd
         sec
         sbc     MatchStart
         cmp     #$03
-        bcc     L_C84F
+        bcc     @too_short
         sta     Tmp0
         lda     BallCount
         sta     OldBallCount
         sec
         sbc     Tmp0
         sta     BallCount
-        bne     L_C817
+        bne     @balls_left
         lda     #$01
         sta     MainRequest
         inc     Level
         rts
 
-L_C817:
+@balls_left:
         jsr     AddScore
         lda     MatchEnd
         cmp     OldBallCount
-        beq     L_C842
+        beq     @shifted
         ldx     MatchEnd
         ldy     MatchStart
-L_C824:
+@shift_loop:
         lda     BallPosLo,x
         sta     BallPosLo,y
         lda     BallPosHi,x
@@ -1024,8 +1031,8 @@ L_C824:
         inx
         iny
         cpy     BallCount
-        bne     L_C824
-L_C842:
+        bne     @shift_loop
+@shifted:
         jsr     MatchEffect_Stub
         lda     #GS_CLOSEGAP
         sta     GameState
@@ -1033,7 +1040,7 @@ L_C842:
         jsr     Sound_PlayCh2
         rts
 
-L_C84F:
+@too_short:
         lda     #GS_PLAY
         sta     GameState
         lda     #$02
@@ -1050,7 +1057,7 @@ AddScore:
         adc     #$03
         sta     LeftoverA
         cmp     #$08
-        bcc     L_C87D
+        bcc     @add
         lda     LeftoverA
         sec
         sbc     #$08
@@ -1058,39 +1065,39 @@ AddScore:
         inc     LeftoverB
         lda     LeftoverB
         cmp     #$0B
-        bcc     L_C87D
+        bcc     @add
         lda     #$07
         sta     LeftoverA
         lda     #$0A
         sta     LeftoverB
-L_C87D:
+@add:
         lda     Score
         clc
         adc     Tmp0
         sta     Score
-L_C886:
+@carry_loop:
         lda     Score
         cmp     #$0A
-        bcc     L_C8B7
+        bcc     @done
         sec
         sbc     #$0A
         sta     Score
         inc     Score+1
         lda     Score+1
         cmp     #$0A
-        bne     L_C886
+        bne     @carry_loop
         lda     #$00
         sta     Score+1
         inc     Score+2
         lda     Score+2
         cmp     #$0A
-        bne     L_C886
+        bne     @carry_loop
         lda     #$00
         sta     Score+2
         inc     Score+3
-        jmp     L_C886
+        jmp     @carry_loop
 
-L_C8B7:
+@done:
         rts
 
 
@@ -1108,24 +1115,24 @@ MatchEffect_Stub:
 ; $06C8/$06DA at the removed run's position, in the run's colour.
 unused_MatchEffect:
         lda     FX_Obj0+5
-        bne     L_C8C4
+        bne     @use_obj0
         lda     FX_Obj1+5
-        bne     L_C8CF
+        bne     @use_obj1
         rts
 
-L_C8C4:
+@use_obj0:
         lda     #$C8
         sta     FX_Ptr
         lda     #$06
         sta     FX_Ptr+1
-        jmp     L_C8D7
+        jmp     @start
 
-L_C8CF:
+@use_obj1:
         lda     #$DA
         sta     FX_Ptr
         lda     #$06
         sta     FX_Ptr+1
-L_C8D7:
+@start:
         ldx     MatchStart
         lda     BallPosLo,x
         sta     PathPos
@@ -1151,15 +1158,15 @@ L_C8D7:
         lda     #$FF
         sta     FX_4D
         lda     PathX
-        bpl     L_C918
+        bpl     @right
         lda     #$FF
         sta     FX_Dir
-        jmp     L_C91C
+        jmp     @set_color
 
-L_C918:
+@right:
         lda     #$01
         sta     FX_Dir
-L_C91C:
+@set_color:
         lda     MatchColor
         ldy     #$01
         sta     (FX_Ptr),y
@@ -1180,27 +1187,27 @@ L_C91C:
 State_CloseGap:
         lda     GameState
         cmp     #GS_CLOSEGAP
-        beq     L_C936
+        beq     @active
         rts
 
-L_C936:
+@active:
         ldx     OldBallCount
         dex
-L_C939:
+@ball_loop:
         lda     BallFlag,x
         cmp     #$FF
-        beq     L_C997
+        beq     @next_ball
         cpx     BallCount
-        bcs     L_C98D
+        bcs     @hide_ball
         cpx     MatchStart
-        bcc     L_C955
+        bcc     @pull_back
         lda     BallPosLo,x
         sta     PathPos
         lda     BallPosHi,x
         sta     PathPos+1
-        jmp     L_C96A
+        jmp     @draw_ball
 
-L_C955:
+@pull_back:
         lda     BallPosLo,x
         sec
         sbc     #$02
@@ -1210,7 +1217,7 @@ L_C955:
         sbc     #$00
         sta     BallPosHi,x
         sta     PathPos+1
-L_C96A:
+@draw_ball:
         jsr     GetPathXY
         lda     #$02
         sta     BallSprTile,x
@@ -1224,39 +1231,39 @@ L_C96A:
         sec
         sbc     #$08
         sta     BallSprY,x
-        jmp     L_C997
+        jmp     @next_ball
 
-L_C98D:
+@hide_ball:
         lda     #$00
         sta     BallSprTile,x
         lda     #$F0
         sta     BallSprY,x
-L_C997:
+@next_ball:
         dex
         cpx     #$FF
-        bne     L_C939
+        bne     @ball_loop
         lda     #$00
         sta     Tmp4
         lda     MatchStart
-        beq     L_CA03
+        beq     @back_to_play
         lda     MatchStart
         cmp     BallCount
-        bne     L_C9C5
+        bne     @gap_in_middle
         lda     Level
         clc
         adc     #$20
         sta     Tmp0
         lda     BallsSpawned
         cmp     Tmp0
-        bcs     L_CA03
+        bcs     @back_to_play
         lda     #$14
         sta     Tmp2
         sta     Tmp4
         lda     #$00
         sta     Tmp3
-        jmp     L_C9D6
+        jmp     @check_touch
 
-L_C9C5:
+@gap_in_middle:
         ldx     MatchStart
         lda     BallPosLo,x
         clc
@@ -1265,7 +1272,7 @@ L_C9C5:
         lda     BallPosHi,x
         adc     #$00
         sta     Tmp3
-L_C9D6:
+@check_touch:
         ldx     MatchStart
         dex
         lda     BallPosLo,x
@@ -1274,25 +1281,25 @@ L_C9D6:
         sta     Tmp1
         lda     Tmp3
         cmp     Tmp1
-        bne     L_CA02
+        bne     @done
         lda     Tmp2
         cmp     Tmp0
-        bne     L_CA02
+        bne     @done
         lda     Tmp4
-        beq     L_C9F7
+        beq     @recheck
         lda     #$0B
         sta     SpawnTimer
-L_C9F7:
+@recheck:
         lda     #GS_FINDMATCH
         sta     GameState
         lda     MatchStart
         sec
         sbc     #$01
         sta     BallIndex
-L_CA02:
+@done:
         rts
 
-L_CA03:
+@back_to_play:
         lda     #GS_PLAY
         sta     GameState
         lda     #$02
@@ -1307,32 +1314,32 @@ L_CA03:
 State_Insert:
         lda     GameState
         cmp     #GS_INSERT
-        beq     L_CA16
+        beq     @active
         rts
 
-L_CA16:
+@active:
         lda     BallCount
         sec
         sbc     #$01
         tax
-L_CA1C:
+@ball_loop:
         lda     BallFlag,x
         cmp     #$FF
-        beq     L_CA77
+        beq     @next_ball
         cpx     BallIndex
-        beq     L_CA3E
-        bcc     L_CA3E
+        beq     @make_room
+        bcc     @make_room
         lda     BallPosLo,x
         sta     PathPos
         lda     BallPosHi,x
         sta     PathPos+1
         jsr     GetPathXY
-L_CA36:
+@visible:
         lda     #$02
         sta     BallSprTile,x
-        jmp     L_CA5F
+        jmp     @set_sprite
 
-L_CA3E:
+@make_room:
         lda     BallPosLo,x
         clc
         adc     #$02
@@ -1344,10 +1351,10 @@ L_CA3E:
         sta     PathPos+1
         jsr     GetPathXY
         cpx     BallIndex
-        bcc     L_CA36
+        bcc     @visible
         lda     #$00
         sta     BallSprTile,x
-L_CA5F:
+@set_sprite:
         lda     BallColor,x
         sta     BallSprAttr,x
         lda     PathX
@@ -1358,20 +1365,20 @@ L_CA5F:
         sec
         sbc     #$08
         sta     BallSprY,x
-L_CA77:
+@next_ball:
         dex
         cpx     #$FF
-        bne     L_CA1C
+        bne     @ball_loop
         jsr     MoveShotToInsertPoint
         inc     AnimTimer
         lda     AnimTimer
         cmp     #$0B
-        beq     L_CA8C
+        beq     @land
         cmp     #$0C
-        beq     L_CA9F
+        beq     @finished
         rts
 
-L_CA8C:
+@land:
         ldx     BallIndex
         lda     OAM_Attr
         sta     BallColor,x
@@ -1381,7 +1388,7 @@ L_CA8C:
         sta     OAM_Y
         rts
 
-L_CA9F:
+@finished:
         lda     #$00
         sta     AnimTimer
         lda     #GS_FINDMATCH
@@ -1400,26 +1407,26 @@ MoveShotToInsertPoint:
         clc
         adc     #$08
         cmp     PathX
-        beq     L_CACD
-        bcc     L_CACA
+        beq     @vertical
+        bcc     @move_right
         dec     OAM_X
-        jmp     L_CACD
+        jmp     @vertical
 
-L_CACA:
+@move_right:
         inc     OAM_X
-L_CACD:
+@vertical:
         lda     OAM_Y
         clc
         adc     #$08
         cmp     PathY
-        beq     L_CAE1
-        bcc     L_CADE
+        beq     @done
+        bcc     @move_down
         dec     OAM_Y
         rts
 
-L_CADE:
+@move_down:
         inc     OAM_Y
-L_CAE1:
+@done:
         rts
 
 
@@ -1429,21 +1436,21 @@ L_CAE1:
 ; squares are done with the VT369 ALU.
 State_Play_CheckHit:
         lda     GameState
-        beq     L_CAE7
+        beq     @active
         rts
 
-L_CAE7:
+@active:
         lda     StepTimer
-        bne     L_CAEC
+        bne     @check
         rts
 
-L_CAEC:
+@check:
         lda     BallCount
         sec
         sbc     #$01
         sta     BallIndex
         tax
-L_CAF4:
+@ball_loop:
         lda     BallSprX,x
         sec
         sbc     OAM_X
@@ -1483,21 +1490,21 @@ L_CAF4:
         lda     VT_ALU_RES1
         adc     Tmp3
         cmp     #$01
-        bcs     L_CB5F
+        bcs     @miss
         lda     Tmp2
         cmp     #$A0
-        bcs     L_CB5F
+        bcs     @miss
         jsr     InsertShotBall
         rts
 
-L_CB5F:
+@miss:
         dec     BallIndex
         dex
         cpx     #$FF
-        beq     L_CB69
-        jmp     L_CAF4
+        beq     @done
+        jmp     @ball_loop
 
-L_CB69:
+@done:
         rts
 
 
@@ -1508,12 +1515,12 @@ ALU_Wait:
 
 
 AbsA:
-        bpl     L_CB79
+        bpl     @done
         sta     AbsTmp
         lda     #$00
         sec
         sbc     AbsTmp
-L_CB79:
+@done:
         rts
 
 
@@ -1527,34 +1534,34 @@ InsertShotBall:
         ldx     BallIndex
         inx
         cpx     BallCount
-        beq     L_CB93
+        beq     @check_front
         lda     BallColor,x
         cmp     OAM_Attr
-        bne     L_CB93
+        bne     @check_front
         lda     #$01
         sta     Tmp0
-L_CB93:
+@check_front:
         ldx     BallIndex
         cpx     #$00
-        beq     L_CBA6
+        beq     @choose_side
         dex
         lda     BallColor,x
         cmp     OAM_Attr
-        bne     L_CBA6
+        bne     @choose_side
         lda     #$01
         sta     Tmp1
-L_CBA6:
+@choose_side:
         lda     Tmp1
         cmp     Tmp0
-        beq     L_CBB6
-        bcc     L_CBB1
-        jmp     L_CC94
+        beq     @by_distance
+        bcc     @behind
+        jmp     @insert
 
-L_CBB1:
+@behind:
         inc     BallIndex
-        jmp     L_CC94
+        jmp     @insert
 
-L_CBB6:
+@by_distance:
         ldx     BallIndex
         lda     BallPosLo,x
         clc
@@ -1649,22 +1656,22 @@ L_CBB6:
         clc
         adc     Tmp2
         cmp     Tmp0
-        bcc     L_CC94
+        bcc     @insert
         inc     BallIndex
-L_CC94:
+@insert:
         lda     BallIndex
         cmp     BallCount
-        beq     L_CCD7
+        beq     @append
         inc     BallCount
         lda     BallCount
         sec
         sbc     #$02
         tax
-L_CCA2:
+@shift_loop:
         cpx     #$FF
-        beq     L_CCC6
+        beq     @start_insert
         cpx     BallIndex
-        bcc     L_CCC6
+        bcc     @start_insert
         lda     BallPosLo,x
         sta     BallPosLo+1,x
         lda     BallPosHi,x
@@ -1674,9 +1681,9 @@ L_CCA2:
         lda     BallFlag,x
         sta     BallFlag+1,x
         dex
-        jmp     L_CCA2
+        jmp     @shift_loop
 
-L_CCC6:
+@start_insert:
         lda     #GS_INSERT
         sta     GameState
         lda     #$05
@@ -1686,7 +1693,7 @@ L_CCC6:
         sta     BallFlag,x
         rts
 
-L_CCD7:
+@append:
         inc     BallCount
         lda     BallCount
         sec
@@ -1714,14 +1721,14 @@ L_CCD7:
 ; 1 = flying up 3 pixels per frame, 2 = wait for the fire button release.
 UpdateShotBall:
         lda     ShotState
-        beq     L_CD12
+        beq     @on_shooter
         cmp     #$01
-        beq     L_CD2A
+        beq     @flying
         cmp     #$02
-        beq     L_CD12
+        beq     @on_shooter
         rts
 
-L_CD12:
+@on_shooter:
         lda     #$02
         sta     OAM_Tile
         lda     NextColor
@@ -1734,19 +1741,19 @@ L_CD12:
         sta     OAM_Y
         rts
 
-L_CD2A:
+@flying:
         lda     GameState
-        bne     L_CD42
+        bne     @done
         lda     OAM_Y
         sec
         sbc     #$03
         sta     OAM_Y
         cmp     #$F0
-        bcc     L_CD42
+        bcc     @done
         lda     #$02
         sta     ShotState
         jsr     PickNextColor
-L_CD42:
+@done:
         rts
 
 
@@ -1755,28 +1762,28 @@ L_CD42:
 PickNextColor:
         lda     BallCount
         cmp     #$06
-        bcc     L_CD54
+        bcc     @pick
         jsr     Random
         lda     RandomSeed
         and     #$03
         sta     NextColor
         rts
 
-L_CD54:
+@pick:
         jsr     Random
         lda     RandomSeed
         and     #$03
         sta     Tmp0
         ldx     #$00
-L_CD60:
+@search:
         cmp     BallColor,x
-        beq     L_CD6D
+        beq     @found
         inx
         cpx     BallCount
-        bne     L_CD60
-        jmp     L_CD54
+        bne     @search
+        jmp     @pick
 
-L_CD6D:
+@found:
         lda     Tmp0
         sta     NextColor
         rts
@@ -1787,13 +1794,13 @@ L_CD6D:
 UpdateShooter:
         lda     Joy1
         and     #$01
-        beq     L_CD91
+        beq     @check_left
         lda     ShooterX+1
-        bne     L_CD82
+        bne     @move_right
         lda     ShooterX
         cmp     #$E0
-        bcs     L_CD91
-L_CD82:
+        bcs     @check_left
+@move_right:
         lda     ShooterX
         clc
         adc     #$02
@@ -1802,13 +1809,13 @@ L_CD82:
         adc     #$00
         and     #$01
         sta     ShooterX+1
-L_CD91:
+@check_left:
         lda     Joy1
         and     #$02
-        beq     L_CDAC
+        beq     @check_fire
         lda     ShooterX
         cmp     #$04
-        bcc     L_CDAC
+        bcc     @check_fire
         lda     ShooterX
         sec
         sbc     #$02
@@ -1817,29 +1824,29 @@ L_CD91:
         sbc     #$00
         and     #$01
         sta     ShooterX+1
-L_CDAC:
+@check_fire:
         lda     StepDelay
         cmp     #$01
-        beq     L_CDD5
+        beq     @draw
         lda     ShotState
-        bne     L_CDC5
+        bne     @check_release
         lda     Joy1
         and     #$C0
-        beq     L_CDC5
+        beq     @check_release
         lda     #$01
         sta     ShotState
         lda     #$04
         jsr     Sound_PlayCh2
-L_CDC5:
+@check_release:
         lda     ShotState
         cmp     #$02
-        bne     L_CDD5
+        bne     @draw
         lda     Joy1
         and     #$C0
-        bne     L_CDD5
+        bne     @draw
         lda     #$00
         sta     ShotState
-L_CDD5:
+@draw:
         lda     #<MSpr_Shooter
         sta     MSpr_Ptr
         lda     #>MSpr_Shooter
@@ -1872,21 +1879,21 @@ L_CDD5:
 State_Lose:
         lda     GameState
         cmp     #GS_LOSE
-        beq     L_CE11
+        beq     @active
         rts
 
-L_CE11:
+@active:
         lda     SndMB_Active
         and     #$04
-        bne     L_CE1D
+        bne     @move
         lda     #$08
         jsr     Sound_PlayCh2
-L_CE1D:
+@move:
         lda     BallCount
         sec
         sbc     #$01
         tax
-L_CE23:
+@ball_loop:
         lda     BallPosLo,x
         clc
         adc     #$04
@@ -1898,15 +1905,15 @@ L_CE23:
         sta     PathPos+1
         lda     PathEnd+1
         cmp     PathPos+1
-        beq     L_CE43
-        bcs     L_CE72
-        jmp     L_CE49
+        beq     @compare_low
+        bcs     @on_path
+        jmp     @past_end
 
-L_CE43:
+@compare_low:
         lda     PathEnd
         cmp     PathPos
-        bcs     L_CE72
-L_CE49:
+        bcs     @on_path
+@past_end:
         lda     BallPosLo,x
         sec
         sbc     #$04
@@ -1920,16 +1927,16 @@ L_CE49:
         sta     BallSprAttr,x
         inx
         cpx     BallCount
-        bne     L_CE6E
+        bne     @not_last
         lda     #$02
         sta     MainRequest
         rts
 
-L_CE6E:
+@not_last:
         dex
-        jmp     L_CE92
+        jmp     @next_ball
 
-L_CE72:
+@on_path:
         jsr     GetPathXY
         lda     #$02
         sta     BallSprTile,x
@@ -1943,13 +1950,13 @@ L_CE72:
         sec
         sbc     #$08
         sta     BallSprY,x
-L_CE92:
+@next_ball:
         dex
         cpx     #$FF
-        beq     L_CE9A
-        jmp     L_CE23
+        beq     @done
+        jmp     @ball_loop
 
-L_CE9A:
+@done:
         rts
 
 
@@ -1959,17 +1966,17 @@ L_CE9A:
 State_Play_MoveChain:
         lda     GameState
         cmp     #GS_PLAY
-        beq     L_CEA2
+        beq     @active
         rts
 
-L_CEA2:
+@active:
         inc     StepTimer
         lda     StepTimer
         cmp     StepDelay
-        beq     L_CEAB
+        beq     @step
         rts
 
-L_CEAB:
+@step:
         lda     #$00
         sta     StepTimer
         inc     SpawnTimer
@@ -1977,10 +1984,10 @@ L_CEAB:
         sec
         sbc     #$01
         tax
-L_CEB7:
+@ball_loop:
         lda     BallFlag,x
         cmp     #$FF
-        beq     L_CF09
+        beq     @next_ball
         lda     BallPosLo,x
         clc
         adc     #$02
@@ -1992,20 +1999,20 @@ L_CEB7:
         sta     PathPos+1
         lda     PathEnd+1
         cmp     PathPos+1
-        beq     L_CEDE
-        bcs     L_CEE9
-        jmp     L_CEE4
+        beq     @compare_low
+        bcs     @on_path
+        jmp     @reached_end
 
-L_CEDE:
+@compare_low:
         lda     PathEnd
         cmp     PathPos
-        bcs     L_CEE9
-L_CEE4:
+        bcs     @on_path
+@reached_end:
         lda     #GS_LOSE
         sta     GameState
         rts
 
-L_CEE9:
+@on_path:
         jsr     GetPathXY
         lda     #$02
         sta     BallSprTile,x
@@ -2019,20 +2026,20 @@ L_CEE9:
         sec
         sbc     #$08
         sta     BallSprY,x
-L_CF09:
+@next_ball:
         dex
         cpx     #$FF
-        bne     L_CEB7
+        bne     @ball_loop
         lda     SpawnTimer
         cmp     #$0B
-        bcc     L_CF54
+        bcc     @done
         lda     Level
         clc
         adc     #$20
         sta     Tmp0
         lda     BallsSpawned
         cmp     Tmp0
-        bcs     L_CF54
+        bcs     @done
         inc     BallsSpawned
         inc     BallCount
         lda     BallCount
@@ -2051,12 +2058,12 @@ L_CF09:
         sta     BallFlag,x
         lda     BallCount
         cmp     #$10
-        bcc     L_CF54
+        bcc     @done
         lda     StepDelay
         cmp     #$08
-        bcs     L_CF54
+        bcs     @done
         inc     StepDelay
-L_CF54:
+@done:
         rts
 
 
@@ -2088,9 +2095,10 @@ GetPathXY:
         rts
 
 PathBaseTable:                          ; path table address at $8000 (2 bytes per step)
-        .word   $93F8, $9A38, $822A, $8976
+        .word   $8000 + (Path0 & $1FFF), $8000 + (Path1 & $1FFF)
+        .word   $8000 + (Path2 & $1FFF), $8000 + (Path3 & $1FFF)
 PathBankTable:                          ; 8 KiB bank mapped at $8000 (+1 at $A000)
-        .word   $001F, $001F, $0020, $0020
+        .word   Path0 >> 13, Path1 >> 13, Path2 >> 13, Path3 >> 13
 PathEndTable:                           ; path length per stage (in PathPos units)
         .word   $0620, $07CC, $072C, $0820
 
@@ -2105,7 +2113,7 @@ ReadJoypad:
         dex
         stx     JOY1
         ldx     #$08
-L_CFAE:
+@bit_loop:
         lda     JOY1
         lsr     a
         rol     Joy1
@@ -2117,7 +2125,7 @@ L_CFAE:
         lsr     a
         rol     JoyTmp2
         dex
-        bne     L_CFAE
+        bne     @bit_loop
         lda     JoyTmp1
         ora     Joy1
         sta     Joy1
@@ -2166,18 +2174,18 @@ unused_JoypadEdges:
 DrawMetasprite:
         lda     Shadow_ENHANCED
         and     #$04
-        bne     L_D06E
+        bne     @planar
         lda     MSpr_X
         sta     MSpr_RowX
-L_D003:
+@cell_4byte:
         ldy     #$00
         lda     (MSpr_Ptr),y
         cmp     #$FD
-        beq     L_D02C
+        beq     @skip_4byte
         cmp     #$FE
-        beq     L_D043
+        beq     @row_4byte
         cmp     #$FF
-        beq     L_D05E
+        beq     @hide_4byte
         clc
         adc     MSpr_TileOfs
         sta     OAM_Y+1,x
@@ -2191,7 +2199,7 @@ L_D003:
         inx
         inx
         inx
-L_D02C:
+@skip_4byte:
         lda     MSpr_Ptr
         clc
         adc     #$01
@@ -2203,9 +2211,9 @@ L_D02C:
         clc
         adc     MSpr_DX
         sta     MSpr_X
-        jmp     L_D003
+        jmp     @cell_4byte
 
-L_D043:
+@row_4byte:
         lda     MSpr_Ptr
         clc
         adc     #$01
@@ -2219,40 +2227,40 @@ L_D043:
         sta     MSpr_Y
         lda     MSpr_RowX
         sta     MSpr_X
-        jmp     L_D003
+        jmp     @cell_4byte
 
-L_D05E:
+@hide_4byte:
         cpx     MSpr_EndSlot
-        bcs     L_D06D
+        bcs     @done_4byte
         lda     #$F0
         sta     OAM_Y,x
         inx
         inx
         inx
         inx
-        bne     L_D05E
-L_D06D:
+        bne     @hide_4byte
+@done_4byte:
         rts
 
-L_D06E:
+@planar:
         lda     MSpr_X
         sta     MSpr_RowX
         lda     MSpr_X+1
         sta     MSpr_RowX+1
-L_D076:
+@cell:
         cpx     #$80
-        bcc     L_D07B
+        bcc     @read_cell
         rts
 
-L_D07B:
+@read_cell:
         ldy     #$01
         lda     (MSpr_Ptr),y
         cmp     #$FD
-        beq     L_D0C4
+        beq     @next_column
         cmp     #$FE
-        beq     L_D0E3
+        beq     @next_row
         cmp     #$FF
-        beq     L_D10A
+        beq     @hide_rest
         ldy     #$00
         lda     (MSpr_Ptr),y
         asl     a
@@ -2288,7 +2296,7 @@ L_D07B:
         lda     MSpr_X
         sta     OAM_X,x
         inx
-L_D0C4:
+@next_column:
         lda     MSpr_Ptr
         clc
         adc     #$02
@@ -2304,9 +2312,9 @@ L_D0C4:
         adc     #$00
         and     #$01
         sta     MSpr_X+1
-        jmp     L_D076
+        jmp     @cell
 
-L_D0E3:
+@next_row:
         lda     MSpr_Ptr
         clc
         adc     #$02
@@ -2326,17 +2334,17 @@ L_D0E3:
         sta     MSpr_X
         lda     MSpr_RowX+1
         sta     MSpr_X+1
-        jmp     L_D076
+        jmp     @cell
 
-L_D10A:
+@hide_rest:
         cpx     MSpr_EndSlot
-        bcs     L_D117
+        bcs     @done
         lda     #$F0
         sta     OAM_Y,x
         inx
-        jmp     L_D10A
+        jmp     @hide_rest
 
-L_D117:
+@done:
         rts
 
 
@@ -2359,10 +2367,10 @@ UploadOAM:
         stx     OAMDMA
         lda     Shadow_SPRMODE
         and     #$01
-        beq     L_D147
+        beq     @done
         inx
         stx     OAMDMA
-L_D147:
+@done:
         rts
 
 
@@ -2373,7 +2381,7 @@ L_D147:
 unused_SetupSplitIRQ:
         sta     VT_TIMER_IRQOFF
         lda     IRQSplitTotal
-        beq     L_D182
+        beq     @done
         lda     #$00
         sta     IRQSplitCount
         lda     ScreenIndex
@@ -2395,7 +2403,7 @@ unused_SetupSplitIRQ:
         lda     #$00
         sta     PPUADDR
         sta     PPUADDR
-L_D182:
+@done:
         rts
 
 ; ---- end of unused code ----
@@ -2412,7 +2420,7 @@ WriteScroll:
 IRQ_Split:
         lda     IRQSplitCount
         cmp     IRQSplitTotal
-        beq     L_D1BF
+        beq     @done
         inc     IRQSplitCount
         lda     ScreenIndex
         asl     a
@@ -2428,13 +2436,13 @@ IRQ_Split:
         sta     VT_BGBASE_HI
         lda     IRQSplitCount
         cmp     IRQSplitTotal
-        beq     L_D1BF
+        beq     @done
         ldy     IRQSplitCount
         lda     (IRQSplitPtr),y
         sta     VT_TIMER_LO
         sta     VT_TIMER_LOAD
         sta     VT_TIMER_IRQON
-L_D1BF:
+@done:
         rts
 
 
@@ -2549,64 +2557,64 @@ DMA_LoadPalette2:
 ClearRAM:
         ldx     #$00
         txa
-L_D29A:
-        sta     $00,x
-        sta     $0400,x
-        sta     $0500,x
-        sta     $0600,x
-        sta     $0700,x
+@loop:
+        sta     ZeroPage,x
+        sta     FreeRAM_0400,x
+        sta     FreeRAM_0400+$100,x
+        sta     FreeRAM_0400+$200,x
+        sta     FreeRAM_0400+$300,x
         sta     BallPosLo,x
         sta     BallPosHi,x
         sta     BallColor,x
         sta     BallFlag,x
-        sta     $0C00,x
-        sta     $0D00,x
-        sta     $0E00,x
+        sta     FreeRAM_0C00,x
+        sta     FreeRAM_0C00+$100,x
+        sta     FreeRAM_0C00+$200,x
         inx
-        bne     L_D29A
+        bne     @loop
         rts
 
 
 ClearRAM3000AndOAM:
         ldx     #$00
         txa
-L_D2C4:
-        sta     $3000,x
-        sta     $3100,x
-        sta     $3200,x
-        sta     $3300,x
-        sta     $3400,x
-        sta     $3500,x
-        sta     $3600,x
-        sta     $3700,x
-        sta     $3800,x
-        sta     $3900,x
-        sta     $3A00,x
-        sta     $3B00,x
-        sta     $3C00,x
-        sta     $3D00,x
-        sta     $3E00,x
-        sta     $3F00,x
+@clear_window:
+        sta     VT_NTWIN,x
+        sta     VT_NTWIN+$100,x
+        sta     VT_NTWIN+$200,x
+        sta     VT_NTWIN+$300,x
+        sta     VT_NTWIN+$400,x
+        sta     VT_NTWIN+$500,x
+        sta     VT_NTWIN+$600,x
+        sta     VT_NTWIN+$700,x
+        sta     VT_NTWIN+$800,x
+        sta     VT_NTWIN+$900,x
+        sta     VT_NTWIN+$A00,x
+        sta     VT_NTWIN+$B00,x
+        sta     VT_NTWIN+$C00,x
+        sta     VT_NTWIN+$D00,x
+        sta     VT_NTWIN+$E00,x
+        sta     VT_NTWIN+$F00,x
         inx
-        bne     L_D2C4
+        bne     @clear_window
         lda     #$00
         sta     OAMADDR_HI
         sta     OAMADDR
         lda     #$F0
-L_D301:
+@clear_oam:
         sta     OAMDATA
         sta     OAMDATA
         sta     OAMDATA
         sta     OAMDATA
         inx
         cpx     #$80
-        bcc     L_D301
+        bcc     @clear_oam
         rts
 
 
 ClearShadowOAM:
         ldx     #$00
-L_D315:
+@loop:
         lda     #$F0
         sta     OAM_Y,x
         sta     OAM_Tile,x
@@ -2614,7 +2622,7 @@ L_D315:
         sta     OAM_X,x
         inx
         cpx     #$80
-        bcc     L_D315
+        bcc     @loop
         rts
 
 
@@ -2640,18 +2648,18 @@ WritePPUShadowRegs:
 unused_WaitVBlankBroken:
         lda     PPUCTRL
         bmi     unused_WaitVBlankBroken
-L_D348:
+@wait_set:
         lda     PPUCTRL
-        bpl     L_D348
+        bpl     @wait_set
         rts
 
 
 ; UNUSED: waits until the NMI frame counter $14 changes.
 unused_WaitFrame:
         lda     FrameCounter
-L_D350:
+@wait:
         cmp     FrameCounter
-        beq     L_D350
+        beq     @wait
         rts
 
 ; ---- end of unused code ----
@@ -2685,13 +2693,13 @@ SetNMIHandler:
         adc     NMI_Trampoline
         tax
         ldy     #$00
-L_D37C:
+@copy:
         lda     InterruptJumpTable,x
         sta     NMI_Trampoline,y
         inx
         iny
         cpy     #$03
-        bcc     L_D37C
+        bcc     @copy
         rts
 
 
@@ -2702,23 +2710,30 @@ SetIRQHandler:
         adc     IRQ_Trampoline
         tax
         ldy     #$00
-L_D394:
+@copy:
         lda     InterruptJumpTable+3,x
         sta     IRQ_Trampoline,y
         inx
         iny
         cpy     #$03
-        bcc     L_D394
+        bcc     @copy
         rts
 
 ; JMP stubs copied to RAM by SetNMIHandler / SetIRQHandler.  Index n uses
 ; InterruptJumpTable+3n (NMI) and InterruptJumpTable+3+3n (IRQ); the game
 ; only ever uses index 0.
 InterruptJumpTable:
-        .byte   $4C,$00,$C5,$4C,$48,$C5
-IRQSplitPtrTable:
-        .byte   $C1,$D3,$C1,$D3,$C1,$D3,$C1,$D3,$C1,$D3,$C1,$D3,$C1,$D3,$C1,$D3
-        .byte   $C1,$D3,$C1,$D3,$C1,$D3,$C1,$D3,$C1,$D3,$8F
+        .byte   $4C                     ; JMP NMI   (index 0, NMI)
+        .addr   NMI
+        .byte   $4C                     ; JMP IRQ   (index 0, IRQ)
+        .addr   IRQ
+IRQSplitPtrTable:                       ; per ScreenIndex: scanline list (all the same)
+        .addr   IRQSplitList, IRQSplitList, IRQSplitList, IRQSplitList
+        .addr   IRQSplitList, IRQSplitList, IRQSplitList, IRQSplitList
+        .addr   IRQSplitList, IRQSplitList, IRQSplitList, IRQSplitList
+        .addr   IRQSplitList
+IRQSplitList:                           ; scanline of the (never used) raster split
+        .byte   $8F
 VideoModeTable:                         ; per ScreenIndex: HIRES, ENHANCED, SPRMODE, PPU_MODE
         .byte   $12,$0F,$0B,$80         ; 0
         .byte   $12,$0F,$0B,$80         ; 1
@@ -2735,23 +2750,27 @@ VideoModeTable:                         ; per ScreenIndex: HIRES, ENHANCED, SPRM
         .byte   $12,$0F,$0B,$80         ; 12
         .byte   $12,$0F,$0B,$80         ; 13
         .byte   $12,$0F,$0B,$80         ; 14
-; Per-stage data locations (see docs/data_formats.md).  Addresses are in
-; bank $1F mapped at $8000; each DMA copies 256-byte blocks.
-BGTileBankTable:                            ; background tile base ($2020/$2021), 8 KiB banks
-        .word   $0001, $0008, $0010, $0017
+; Per-stage data locations (see docs/data_formats.md), computed from the
+; data labels in prg_data.s: the bank to map at $8000 is label >> 13, the
+; CPU address there is $8000 + (label & $1FFF).  Each DMA copies 256-byte blocks.
+BGTileBankTable:                        ; background tile base ($2020/$2021), 8 KiB banks
+        .word   Gfx_Stage0Tiles >> 13, Gfx_Stage1Tiles >> 13
+        .word   Gfx_Stage2Tiles >> 13, Gfx_Stage3Tiles >> 13
 PaletteBankTable:
-        .word   $001F, $001F, $001F, $001F
+        .word   Pal_Stage0 >> 13, Pal_Stage1 >> 13, Pal_Stage2 >> 13, Pal_Stage3 >> 13
 PaletteSrcTable:                        ; background palette -> PPU $3C00 (512 bytes copied)
-        .word   $8080, $8560, $8A3C, $8F18
+        .word   $8000 + (Pal_Stage0 & $1FFF), $8000 + (Pal_Stage1 & $1FFF)
+        .word   $8000 + (Pal_Stage2 & $1FFF), $8000 + (Pal_Stage3 & $1FFF)
 NametableBankTable:
-        .word   $001F, $001F, $001F, $001F
+        .word   NT_Stage0 >> 13, NT_Stage1 >> 13, NT_Stage2 >> 13, NT_Stage3 >> 13
 NametableSrcTable:                      ; nametable + attributes -> PPU $2000 (1 KiB)
-        .word   $8160, $863C, $8B18, $8FF8
+        .word   $8000 + (NT_Stage0 & $1FFF), $8000 + (NT_Stage1 & $1FFF)
+        .word   $8000 + (NT_Stage2 & $1FFF), $8000 + (NT_Stage3 & $1FFF)
 Palette2Table:                          ; sprite palette -> PPU $3E00 (512 bytes copied)
-        .byte   $1F,$00
-        .word   $8000
+        .word   Pal_Sprites >> 13
+        .word   $8000 + (Pal_Sprites & $1FFF)
 SprTileBankTable:                       ; sprite tile base ($2022/$2023), 8 KiB banks;
-        .word   $0000                   ; one entry, OAMDMASelect is always 0
+        .word   Gfx_Sprites >> 13       ; one entry, OAMDMASelect is always 0
 SndCPU_Vectors:                         ; -> sound CPU $1FF4-$1FFF
         .addr   Snd_NMI, Snd_NMI        ; $1FF4, $1FF6: not used by a 6502
         .addr   Snd_IRQ                 ; $1FF8: IRQ (sample timer)

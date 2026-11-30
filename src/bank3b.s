@@ -152,10 +152,10 @@ unused_Sound_Stop:
         pha
         ora     SndMB_Stop
         sta     SndMB_Stop
-L_60C9:
+@wait_stopped:
         lda     SndMB_Active
         and     SndMB_ChanBit,x
-        bne     L_60C9
+        bne     @wait_stopped
         pla
         eor     #$0F
         and     SndMB_Stop
@@ -179,7 +179,7 @@ Sound_Init:
         lda     #$C2
         sta     SndMB_PeriodLo
         lda     #$04
-        sta     $2102
+        sta     VT_2102
         lda     #$00
         sta     SndMB_Start
         sta     SndMB_Active
@@ -197,12 +197,12 @@ Sound_Init:
         ldx     #$00
         sec
         lda     #$00
-L_611F:
+@bit_loop:
         rol     a
         sta     SndMB_ChanBit,x
         inx
         cpx     #$08
-        bne     L_611F
+        bne     @bit_loop
         jsr     Sound_UploadDriver
         lda     #$0D
         sta     VT_SNDCPU_CTRL
@@ -227,7 +227,7 @@ Sound_SetVolume:
 Sound_UploadDriver:
         ldx     #$00
         ldy     #$00
-L_6146:
+@copy_driver:
         lda     SndCPU_Program,y
         sta     SndMB_Code,x
         lda     SndCPU_Program+$100,y
@@ -238,25 +238,25 @@ L_6146:
         sta     SndMB_Code+$300,x
         inx
         iny
-        bne     L_6146
+        bne     @copy_driver
         ldx     #$00
         ldy     #$00
-L_6166:
+@copy_boot:
         lda     SndCPU_BootStub,y
         sta     SndMB_Boot,x
         inx
         iny
         cpx     #$A0
-        bne     L_6166
+        bne     @copy_boot
         ldx     #$00
         ldy     #$00
-L_6176:
+@copy_vectors:
         lda     SndCPU_Vectors,y
         sta     SndMB_Vectors,x
         inx
         iny
         cpx     #$0C
-        bne     L_6176
+        bne     @copy_vectors
         rts
 
 
@@ -296,5 +296,5 @@ SampleTable:
         .faraddr Sample8                 ; last entry: its loop flag is read from
                                         ; the zero fill that follows
 
-; $61CA-$7FFF: zero fill (unused space)
-        .res    $1E36, $00
+; The rest of the bank ($61CA-$7FFF in the original) is unused; ld65 fills
+; it with zeros (fill = yes in zuma.cfg).

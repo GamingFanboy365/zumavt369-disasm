@@ -115,6 +115,7 @@ SndMB_Vectors   = $4FF4 ; [12]   ; sound CPU vectors $1FF4-$1FFF
 Snd_Code        = $1900 ; [1024] ; driver as uploaded by the main CPU
 
 ; Sound CPU zero page
+Snd_ZeroPage    = $0000 ; [256]  ; cleared at init
 SndPtr          = $80           ; [2] ROM pointer (low 16 bits) for ldaxd
 
 ; Load addresses of the driver in ROM, for the main CPU's upload code.

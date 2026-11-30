@@ -40,6 +40,13 @@ VT_BGBASE_HI    = $2021
 VT_SPRBASE_LO   = $2022         ; $2022/$2023: sprite tile data base, 8 KiB units
 VT_SPRBASE_HI   = $2023
 VT_2024         = $2024
+VT_2102         = $2102         ; (?) Sound_Init writes $04 here; not documented or emulated
+
+; $3000-$3FFF: CPU window onto nametable VRAM $2000-$2FFF (row r, column c of
+; the first nametable is VT_NTWIN + r * 32 + c).  ClearRAM3000AndOAM clears
+; it, DrawHUD writes the HUD digits through it.
+VT_NTWIN        = $3000
+
 VT_LCD_2040     = $2040         ; $2040-$2049: LCD controller setup;
 VT_LCD_2041     = $2041         ;   the write to $2049 latches the mode
 VT_LCD_2042     = $2042         ;   ($2041/$2047 select vertical / small LCD)

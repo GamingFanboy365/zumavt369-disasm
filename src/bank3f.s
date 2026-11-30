@@ -7,8 +7,7 @@
 
 .segment "BANK3F"
 
-; $E000-$FFF9: zero fill (unused space)
-        .res    $1FFA, $00
+; Bank $3F is empty apart from the vectors; ld65 fills it with zeros.
 
 .segment "VECTORS"
         .addr   NMI_Trampoline          ; $0100: JMP set up by SetNMIHandler
