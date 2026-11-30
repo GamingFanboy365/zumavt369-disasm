@@ -23,7 +23,7 @@ OBJS    := build/main.o
 ROM     := build/zuma.nes
 SHA1    := 5213b5b9f4fe0db26f3ea552a9f8a9374d22eefa
 
-.PHONY: all check clean status dump wavs FORCE
+.PHONY: all check clean status dump wavs FORCE port-host lockstep
 all: check
 
 $(ROM): $(OBJS) zuma.cfg tools/vtcrypt.py tools/vt6502.py
@@ -66,6 +66,27 @@ ifeq ($(ADPCM_TABLE),)
 	@echo "make wavs needs ADPCM_TABLE=path/to/step-table (see tools/adpcm.py)" >&2; exit 1
 else
 	$(PYTHON) tools/assets.py wavs assets --adpcm-table $(ADPCM_TABLE)
+endif
+
+# ---- C port (port/) ---------------------------------------------------------
+PORT_CORE := port/core/zuma.c port/core/zuma.h
+
+build/port/romdata.c: $(ROM) tools/gen_port.py include/ram.inc
+	$(PYTHON) tools/gen_port.py build/port
+
+port-host: build/port/zuma_host
+
+build/port/zuma_host: build/port/romdata.c $(PORT_CORE) port/host/zuma_host.c
+	$(CC) -std=c99 -O2 -Wall -Wextra -Iport/core -Ibuild/port -o $@ \
+	    port/host/zuma_host.c port/core/zuma.c build/port/romdata.c
+
+# make lockstep FURB=path/to/furb_cli: compare the port with the original
+FRAMES ?= 9000
+lockstep: build/port/zuma_host
+ifeq ($(FURB),)
+	@echo "make lockstep needs FURB=path/to/furb_cli (Furbtendulator's headless build)" >&2; exit 1
+else
+	$(PYTHON) tools/lockstep.py --furb $(FURB) --frames $(FRAMES) --demo
 endif
 
 baserom.nes:

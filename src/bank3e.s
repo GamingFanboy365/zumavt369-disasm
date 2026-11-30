@@ -813,8 +813,12 @@ L_C67C:
 L_C6BE:
         rts
 
-        .byte   $01,$02,$03,$04,$05,$06,$07,$08,$09,$14,$15,$16,$17,$18,$19,$1A
-        .byte   $1B,$1C
+; UNUSED data: tile numbers of the HUD progress bar at its fill levels, top
+; halves (1-9) and bottom halves (20-28).  Nothing reads it: the bar is never
+; updated (see docs/unused.md).
+unused_HUDBarTiles:
+        .byte   $01,$02,$03,$04,$05,$06,$07,$08,$09
+        .byte   $14,$15,$16,$17,$18,$19,$1A,$1B,$1C
 HUDDigitTop:
         .byte   $0A,$0B,$0C,$0D,$0E,$0F,$10,$11,$12,$13
 HUDDigitBottom:
@@ -1419,8 +1423,10 @@ L_CAE1:
         rts
 
 
-; While a shot is flying, find the first chain ball within distance^2 < 160
-; of it (squares done with the VT369 ALU) and insert the shot there.
+; In GS_PLAY, except on frames where the chain just stepped (StepTimer = 0):
+; find the first chain ball (from the back) within distance^2 < 160 of
+; sprite 0, the shot ball, wherever it is, and insert the shot there.  The
+; squares are done with the VT369 ALU.
 State_Play_CheckHit:
         lda     GameState
         beq     L_CAE7

@@ -43,6 +43,7 @@ Unused paths inside used routines:
 | Where | What | Notes |
 |---|---|---|
 | `VideoModeTable` entries 4-14 ($D3D2-$D3FD) | 11 more copies of the same video mode | `ScreenIndex` is always `Level & 3`, so only entries 0-3 are read. |
+| `unused_HUDBarTiles` ($C6BF) | Tile numbers for the HUD progress bar's fill levels | Nothing reads it; it belongs to the progress meter that was never hooked up (see Unused graphics). |
 | `IRQSplitPtrTable` ($D3A7) | Pointers to scanline lists for raster splits | Only read by `unused_SetupSplitIRQ`. |
 | `SndCPU_Vectors` $1FF4/$1FF6 entries | Two extra words before the 6502 vectors | Never used by a 6502; probably padding. |
 
