@@ -27,6 +27,8 @@ static u8 rd(u16 a)
         return zuma_ram[a];
     if (a >= 0xC000)
         return rom_fixed[a - 0xC000];
+    if (a >= 0x6000 && a < 0x8000)      /* bank $3B (Reset sets VT_PRG6000 = $3B) */
+        return rom_6000[a - 0x6000];
     if (a >= 0x8000) {                  /* $8000: path_bank, $A000: path_bank + 1 */
         unsigned bank = path_bank + ((a >> 13) & 1);
         return rom_path_banks[(bank - rom_path_bank_first) * 0x2000u + (a & 0x1FFF)];

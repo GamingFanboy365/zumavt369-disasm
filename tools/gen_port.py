@@ -12,7 +12,8 @@ Writes:
              finds data tables (metasprites, path tables, ...) where the
              assembler put them.
   romdata.c  the CPU-visible ROM the port reads data from: the fixed banks
-             at $C000-$FFFF and the 8 KiB banks the path code maps at $8000.
+             at $C000-$FFFF, bank $3B at $6000 (sound interface, SampleTable)
+             and the 8 KiB banks the path code maps at $8000.
 
 The C port only re-implements code; all data comes from the built ROM, so
 asset or source edits reach the port too.
@@ -66,6 +67,7 @@ def romdata(rom, syms):
            '/* Contains data from the user\'s ROM: never commit. */',
            '#include <stdint.h>', '#include "romdata.h"', '']
     out.append(arr('rom_fixed', prg[0x3E * 0x2000:0x40 * 0x2000]))          # $C000-$FFFF
+    out.append(arr('rom_6000', prg[0x3B * 0x2000:0x3C * 0x2000]))          # $6000-$7FFF (VT_PRG6000 = $3B)
     out.append('const uint8_t rom_path_bank_first = 0x%02X;' % banks[0])
     out.append(arr('rom_path_banks', prg[banks[0] * 0x2000:(banks[-1] + 1) * 0x2000]))
     return '\n'.join(out) + '\n'
@@ -81,7 +83,7 @@ def main():
     open(os.path.join(outdir, 'symbols.h'), 'w').write(text)
     open(os.path.join(outdir, 'romdata.c'), 'w').write(romdata(rom, syms))
     open(os.path.join(outdir, 'romdata.h'), 'w').write(
-        '#include <stdint.h>\nextern const uint8_t rom_fixed[0x4000];\n'
+        '#include <stdint.h>\nextern const uint8_t rom_fixed[0x4000];\nextern const uint8_t rom_6000[0x2000];\n'
         'extern const uint8_t rom_path_bank_first;\nextern const uint8_t rom_path_banks[];\n')
     print('gen_port: wrote ram.h, symbols.h, romdata.c/h to %s' % outdir)
 

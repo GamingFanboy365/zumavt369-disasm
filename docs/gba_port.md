@@ -1,118 +1,73 @@
-# Plan: a 60 fps Game Boy Advance build
+# Game Boy Advance build
 
-Goal: `make gba` builds a Game Boy Advance version of Zuma from this
-repository and the user's own `baserom.nes`. No game data is committed. As
-with the NES build, graphics, paths and samples are extracted from the
-original ROM at build time.
+`make gba` builds `build/gba/zuma.gba` from this repository and your own
+`baserom.nes`. No game data is stored in the repository: graphics and sound
+come from the ROM built by `make`, so edits to `assets/` reach the GBA
+version too.
 
-This is a plan, not working code yet. Its progress is tracked in the "GBA
-port" section of [STATUS.md](../STATUS.md), separately from the disassembly.
-
-## Approach: port the game logic to C
-
-Three options were considered:
-
-| Option | Verdict |
-|---|---|
-| Emulate the VT369 on the GBA | No. The game runs the 6502 at 5.37 MHz plus a second sound CPU, and the PPU uses 4bpp tiles, 512-byte planar OAM and DMA. A 16.8 MHz ARM7 cannot emulate that at full speed. |
-| Recompile the 6502 code to C automatically | Possible: the code is small, has no self-modifying code, and its only indirect jumps are the two known RAM trampolines. But the C would still talk to emulated VT369 hardware, and the screen-size problem (below) would remain. |
-| **Hand-port the game logic to C** | **Chosen.** The whole game is about 2,000 instructions: around 15 state routines plus helpers, all documented in `src/bank3e.s`. A C version can keep the original's exact rules, timings and RNG while drawing through a GBA-native layer. |
-
-Structure:
-
-```
-port/
-  core/        game logic in portable C (no hardware access)
-               - one function per routine in src/bank3e.s, same names
-               - the state machine, chain arrays, RNG, score exactly as the original
-  gba/         GBA platform layer: video, sprites, HUD, sound mixer, input, main loop
-  host/        SDL2 build of the same core, for development and lockstep testing
-tools/
-  extract_assets.py   baserom.nes -> build/assets/ (images, paths, samples)
+```bash
+make gba ADPCM_TABLE=path/to/ADPCM_VT369.cpp     # with sound (see data_formats.md)
+make gba                                         # silent
+make gba GBA_LOGO=some.gba                       # for real hardware, see below
 ```
 
-The core sees only abstract calls: draw a ball at path position N, draw
-the shooter at X, play sample K, read buttons. The GBA and host layers
-implement them.
+Needs `arm-none-eabi-gcc` and newlib (Debian/Ubuntu: `gcc-arm-none-eabi
+libnewlib-arm-none-eabi`), plus Python 3 with Pillow and numpy. devkitPro is not
+needed: `port/gba/crt0.s` and `port/gba/gba.ld` replace its start-up files, and
+`tools/gbafix.py` fixes the header.
 
-## 60 fps
+## How it works
 
-The original runs all of its game logic once per NMI, i.e. 60 times a second
-(NTSC). The GBA's vblank runs at 59.73 Hz. The port runs exactly one logic
-tick per GBA frame, so it plays at the original speed (0.5% slower) with
-one rendered frame per tick: a steady 60 fps. The logic is very cheap (a
-few hundred balls' worth of arithmetic at most), so there is lots of
-headroom. The squared-distance collision test that used the VT369 ALU
-becomes a plain multiply.
+| Part | Where | What |
+|---|---|---|
+| Game logic | `port/core/zuma.c` | The original's code, ported routine by routine to C. It keeps the original's RAM layout and reads all data (paths, metasprites, tables) from the original's address space, generated from the built ROM by `tools/gen_port.py`. |
+| Platform | `port/gba/main.c` | Shows the core's state on the GBA and plays its sounds. |
+| Data | `tools/gba_assets.py` | Converts the ROM's graphics and samples to GBA formats at build time. |
 
-## The screen-size problem
-
-The original screen is 256x240 (the playfield fills about 256x192, and the
-HUD sits at rows 24-27). The GBA's is 240x160. Options:
-
-1. **Scale everything by 2/3 (recommended first try).** The playfield becomes
-   171x128 and the HUD goes below it or into a side strip. Backgrounds are
-   downscaled at build time; path coordinates are scaled when they are
-   extracted, while game logic keeps original path units. Balls stay 16x16
-   OBJs drawn with affine scaling at 2/3, which costs nothing on hardware.
-   Small, but the whole path stays visible, which Zuma needs.
-2. Non-uniform scale (240/256 x 160/240): uses the full screen, but squashes
-   everything vertically by a third. Probably too ugly.
-3. Show part of the screen and scroll: not playable, because you need to see
-   the whole path.
-4. Remake the backgrounds and paths for 240x160: the best result, but it is
-   new art rather than a port.
-
-Video mode: start with mode 4 (240x160 8bpp bitmap, 256 colours) for the
-prescaled background, because it is simplest. A quantising tile converter
-for mode 0 (4bpp tiles + a text layer for the HUD) can come later if mode 4's
-smaller OBJ VRAM gets tight.
-
-## Sound
-
-The game plays 9 ADPCM samples on 3 channels (`SampleTable`, banks $21-$31).
-Samples 0 and 1, the music, loop. Plan: decode them to 8-bit PCM at build
-time, then mix 3 channels in software into Direct Sound A (timer + DMA, about
-16 kHz). The original driver (`src/sndcpu.s`) shows exactly what to imitate:
-start/stop/loop behaviour, per-channel volume, and a clipped sum of the
-channels. The sample rate comes from its timer period ($FAC2).
-
-Licensing: this repository is CC0, while NintendulatorNRS/Furbtendulator,
-whose source documents the VT369 ADPCM format, is GPL. The decoder in
-`tools/adpcm.py` is a clean-room implementation and the step table is read
-from a user-supplied file at build time, so the GBA build can decode the
-samples without any GPL material in the repository.
-
-## Input
-
-D-pad Left/Right moves the shooter; A or B fires (the original accepts both).
-Start could pause, which is new: the original has no pause.
+- **Picture**: stretched to the GBA screen, 256x240 -> 240x160 (15/16 across,
+  2/3 down). Backgrounds are scaled with smoothing at build time into a mode 4
+  bitmap; the palette starts with the stage's own colours. The HUD strip (the
+  bottom 48 original rows) is redrawn from original pixels with nearest
+  neighbour when the level or score digits change.
+- **Sprites**: the original's 128 sprites become the GBA's 128 objects, one to
+  one. The 16x16 4bpp pixel data is copied unchanged (both use the low nibble
+  for the left pixel) and shrunk by the GBA's affine hardware. Palettes are
+  converted from VT369 to GBA colour order.
+- **Sound**: the 9 samples are decoded to 8-bit PCM at build time. 4 channels
+  are mixed in software into Direct Sound A at 18,157 Hz, 304 samples per
+  frame. The mix matches the original driver: start/stop/loop, and a clipped
+  sum at the driver's level.
+- **Input**: D-pad Left/Right moves, A or B fires; Start and Select are passed
+  through but the game does not use them.
+- **Frame rate**: one game frame per GBA frame (59.73 Hz; the original runs at
+  60.10 Hz, 0.6% faster). Measured with `port/test/gbarun.c`: no dropped
+  frames in a 3,000-frame session. A typical frame uses 20% of the frame time,
+  and the worst case (a frame that redraws the HUD) 66%. The mixer, sprite
+  update and HUD redraw run as ARM code from IWRAM. The screen mappings are
+  tables because the GBA has no divide instruction.
 
 ## Verification
 
-The core can be checked against the original. Run `furb_cli` with an input
-script, dump RAM every frame, then run the host build of the core with the
-same inputs and compare `GameState`, `BallCount`, the ball arrays and `Score`
-frame by frame. The RNG (`Random`, an LFSR on $0106) and the order of calls
-in the NMI must match exactly for this to work.
+- The core is checked against the original running in Furbtendulator: RAM
+  compared after every frame (`make lockstep FURB=path/to/furb_cli`,
+  `tools/lockstep.py`). About 21,000 frames covering every game state, game
+  over and restart, and level clears into all four stages
+  (`tools/patch_state.py` sets up those test situations) were identical.
+- The GBA build is checked with `port/test/gbarun.c` (headless mGBA):
+  screenshots, audio, and the game's frame counter read from GBA memory every
+  frame.
 
-## Prerequisites from the disassembly
+## Real hardware
 
-All in [data_formats.md](data_formats.md); `tools/assets.py` extracts them.
+The GBA BIOS refuses cartridges without Nintendo's logo in the header. The
+logo is not in this repository. Emulators (mGBA, ...) run the ROM as it is.
+For a flash cartridge, pass `GBA_LOGO=` any GBA ROM you own; `tools/gbafix.py`
+copies the 156 logo bytes from it.
 
-- [x] Path data format and extraction (banks $1F/$20, `PathBaseTable`/`PathEndTable`)
-- [x] Graphics: 8bpp backgrounds, 16x16 4bpp sprites, 15-bit palettes
-- [x] Nametables for the 4 stages (`NametableBankTable`/`NametableSrcTable`)
-- [x] Metasprite data (shooter, path hole, intro banner, digits)
-- [x] ADPCM sample decoding (`tools/adpcm.py`; the GBA build will need the user's step table at build time, like `make dump`)
+## Not done (ideas)
 
-Notes for the port: the backgrounds are 8bpp with 110-112 colours per stage,
-which fits GBA mode 4 (one 256-colour bitmap) directly after scaling.
-Sprites are 16x16 4bpp with one 16-colour palette per ball colour, which
-maps one-to-one onto GBA 4bpp OBJs and their 16 palette banks.
-
-## Optional extras
-
-The GBA build could offer options to restore unused content (see
-[unused.md](unused.md)), for example the GAME OVER banner that the original never
-shows because of its bug, and the disabled match effect.
+- Pause (Start) and a soft reset key combination.
+- Options to restore unused content, e.g. the GAME OVER banner (with its
+  missing spacing fixed) and the cut match effect (see unused.md).
+- The original's level-progress bar is never updated; the graphics exist
+  (unused.md) and could be hooked up.

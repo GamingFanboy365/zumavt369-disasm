@@ -89,6 +89,33 @@ else
 	$(PYTHON) tools/lockstep.py --furb $(FURB) --frames $(FRAMES) --demo
 endif
 
+# ---- GBA build (port/gba) ------------------------------------------------------
+# make gba [ADPCM_TABLE=...] [GBA_LOGO=some.gba]  ->  build/gba/zuma.gba
+# Needs arm-none-eabi-gcc (e.g. Debian/Ubuntu: gcc-arm-none-eabi
+# libnewlib-arm-none-eabi). Without ADPCM_TABLE the GBA build is silent.
+ARMCC     := arm-none-eabi-gcc
+ARMCOPY   := arm-none-eabi-objcopy
+GBA_FLAGS := -mcpu=arm7tdmi -mthumb -mthumb-interwork -O2 -std=c99 -Wall -Wextra \
+             -ffunction-sections -fno-strict-aliasing -mlong-calls $(GBA_CFLAGS)
+GBA_SRC   := port/gba/crt0.s port/gba/main.c port/core/zuma.c \
+             build/port/romdata.c build/gba/gba_assets.c
+
+.PHONY: gba
+gba: build/gba/zuma.gba
+
+build/gba/gba_assets.c: $(ROM) tools/gba_assets.py tools/assets.py tools/adpcm.py build/data/.table
+	@mkdir -p build/gba
+	$(PYTHON) tools/gba_assets.py $(ROM) $@ $(if $(ADPCM_TABLE),--adpcm-table $(ADPCM_TABLE))
+
+build/gba/zuma.elf: $(GBA_SRC) port/gba/gba.ld port/gba/gba_assets.h $(PORT_CORE)
+	$(ARMCC) $(GBA_FLAGS) -Iport/core -Iport/gba -Ibuild/port -nostartfiles \
+	    -T port/gba/gba.ld -Wl,--gc-sections -o $@ $(GBA_SRC) -lc -lgcc
+
+build/gba/zuma.gba: build/gba/zuma.elf tools/gbafix.py
+	$(ARMCOPY) -O binary $< $@
+	$(PYTHON) tools/gbafix.py $@ $(if $(GBA_LOGO),--logo $(GBA_LOGO))
+	@echo "built $@ ($$(stat -c %s $@) bytes)"
+
 baserom.nes:
 	@echo "baserom.nes missing: copy the original ROM here (sha1 $(SHA1))" >&2; exit 1
 
