@@ -36,7 +36,7 @@ def kind_of(text):
     if w in ('.byte', '.word', '.addr', '.dbyt', '.faraddr', '.dword', '.lobytes', '.hibytes'):
         return 'data'
     if w == '.incbin':
-        return 'opaque' if 'baserom' in t else 'data'
+        return 'opaque' if ('baserom' in t or 'not decoded' in text) else 'data'
     if w == '.res':
         return 'fill'
     return None
@@ -164,7 +164,7 @@ def main():
         '| &nbsp;&nbsp;code (disassembled instructions) | %d bytes |' % sizes['code'],
         '| &nbsp;&nbsp;data (`.byte`/`.word` tables in source) | %d bytes |' % sizes['data'],
         '| &nbsp;&nbsp;zero fill / empty space | %d bytes |' % sizes['fill'],
-        '| &nbsp;&nbsp;opaque binary (`.incbin`, graphics + samples, not analysed) | %d bytes |' % sizes['opaque'],
+        '| &nbsp;&nbsp;opaque (`.incbin` not yet editable: the undecoded ADPCM samples) | %d bytes |' % sizes['opaque'],
         '| Instructions | %d (%d of them in unused code) |' % (ins, unused_ins),
         '| Labels named by hand | %d / %d (%s) |' % (named, labels, pct(named, labels)),
         '| &nbsp;&nbsp;of which auto-named branch targets left | %d |' % branch_auto,

@@ -30,7 +30,7 @@ PathPtr         = $0C ; [2]     ; GetPathXY: pointer into the path table
 FrameCounter    = $14           ; incremented every NMI
 ScreenIndex     = $15           ; selects VideoModeTable / DMA source entries (= StageLayout)
 NametableSelect = $16           ; DMA_LoadNametable: target nametable
-OAMDMASelect    = $17           ; UNUSED: never written; selects VT_2022/2023 values in UploadOAM
+OAMDMASelect    = $17           ; UNUSED: never written; selects VT_SPRBASE_LO/2023 values in UploadOAM
 IRQSplitCount   = $18           ; IRQ_Split: splits done this frame
 IRQSplitTotal   = $19           ; IRQ_Split: splits per frame (always 0: no splits)
 IRQSplitPtr     = $1A ; [2]     ; UNUSED: only set by unused_SetupSplitIRQ

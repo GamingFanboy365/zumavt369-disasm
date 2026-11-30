@@ -90,13 +90,27 @@ only part of it.
 | $78000-$7BFFF (banks $3C-$3D) | 16 KiB | all zero; mapped at $8000-$BFFF at reset |
 | $7D81D-$7DFFF (end of bank $3E) | 2 KiB | all zero |
 | $7E000-$7FFF9 (bank $3F) | 8 KiB | all zero apart from the vectors |
-| zero tails at the end of data banks | | bank $00 ($01000-, 4 KiB), $07 ($0F9C0-, 1.6 KiB), $0F ($1E400-, 7 KiB), $16 ($2D800-, 2 KiB), $1E ($3C400-, 7 KiB), $20 ($411B6-, 3.6 KiB), $31 ($63C45-, 1 KiB). Probably padding, but the graphics format is not analysed yet, so not confirmed. |
+| zero space at the end of data | | after the sprites ($01000-$01FFF, 4 KiB = 32 empty sprite slots), after each stage's tiles ($0F9C0-, $1E400-, $2D800-, $3C400-: 26-113 empty tile slots), after the paths ($411B6-$41FFF) and after the samples ($63C45-$63FFF). All confirmed unused now that the formats are known. |
+
+## Unused graphics
+
+Found with `python3 tools/assets.py report baserom.nes`, then checked by eye.
+The nametables are static apart from the HUD digits that `DrawHUD` writes, so
+a tile the nametable never uses, and no code writes, is never seen.
+
+| What | Where | Notes |
+|---|---|---|
+| **HUD progress bar fill levels** | background tiles 1-8 and 20-27 in every stage | The HUD has a red bar (in the full Zuma, the level progress meter), and the tile sets hold the bar at 8 fill levels (top and bottom halves). Nothing in the code ever writes the bar, so it always shows the full tiles (9 and 28) baked into the nametable. The meter was drawn but never hooked up. |
+| **"GAME OVER" sprites** | sprites 26-31 | Only used by the dead `DrawGameOver_Dead` (see above). The game-over screen in the shipped game shows no text. |
+| Leftover scenery tiles | stages 0, 1, 3: tiles 223, 224, 255, 480-483, 736-743; stage 2: tiles 237-255 | Real background pieces (sand, grass, snake scales) that the screens never place, probably left over from earlier versions of the backgrounds. |
+| Sprite 0 | sprite slot 0 | Blank; used to hide sprites. |
+| Unused palette entries | after colour 63 (sprites) and 110/112 (backgrounds) | The 512-byte palette DMAs also copy the data that follows each palette in ROM; those entries are never used by any pixel. |
 
 ## Not checked yet
 
-- Graphics in banks $00-$1E: are there tiles/screens that are never shown?
-- Stage data in banks $1F/$20: is there data beyond the 4 paths the game uses? (The
-  layout is always `Level & 3`; later levels reuse the 4 paths with more balls.)
+- Stage data: everything in banks $1F/$20 is accounted for (4 palettes, 4
+  nametables, 4 paths). The layout is always `Level & 3`; later levels reuse
+  the 4 paths with more balls.
 - The sound CPU driver (`SndCPU_Program`) has not been disassembled yet.
 - Hidden inputs / debug features: none in the main CPU code. Controller 2 is read
   (`Joy2`) but never used.

@@ -65,6 +65,18 @@ $8000: $4034 = 1 (target $2007, 256-byte blocks), $4024 = source address
 bits 7-0, then each write to $4014 (source bits 15-8) copies 256 bytes. The
 nametable takes four writes (1 KiB).
 
+### Graphics formats used
+
+- Background: `$201C` bits 1-0 = 2 selects **8bpp tiles** (64 bytes per
+  8x8 tile); the attribute table supplies tile-number bits 8-9 rather than a
+  palette; the tile base is set by $2020/$2021 in 8 KiB units.
+- Sprites: 16x16 (`$201D` bit 1 and PPUCTRL bit 5), 4bpp, 128 bytes each; the
+  tile base is set by $2022/$2023.
+- Colours: 15-bit, `0RRRRRGGGGGBBBBB`, background palette at PPU $3C00,
+  sprite palette at $3E00.
+
+Details and the converters: [data_formats.md](data_formats.md).
+
 ### Planar sprite OAM
 
 With $201D bit 0 set, OAM is 512 bytes, uploaded from pages 2 and 3 with two

@@ -5,9 +5,9 @@ A disassembly of the Zuma game for a VT369-based plug & play / handheld
 It rebuilds into a ROM that is **byte-identical** to the original.
 
 <!-- progress:begin -->
-**Disassembly progress: 64%**
+**Disassembly progress: 88%**
 
-`███████████████████░░░░░░░░░░░`
+`██████████████████████████░░░░`
 
 Byte-identical rebuild: yes. Details and how the percentage is computed: [STATUS.md](STATUS.md).
 <!-- progress:end -->
@@ -15,6 +15,7 @@ Byte-identical rebuild: yes. Details and how the percentage is computed: [STATUS
 - Progress: [STATUS.md](STATUS.md)
 - Unused content: [docs/unused.md](docs/unused.md)
 - ROM layout: [docs/rom_map.md](docs/rom_map.md)
+- Data formats (graphics, palettes, nametables, paths, samples): [docs/data_formats.md](docs/data_formats.md)
 - Hardware notes (opcode encryption, VT369 registers and behaviour, sources): [docs/hardware.md](docs/hardware.md)
 - Plan for a 60 fps Game Boy Advance build: [docs/gba_port.md](docs/gba_port.md)
 
@@ -34,10 +35,17 @@ included:
 ```bash
 make            # builds build/zuma.nes and checks its SHA-1
 make status     # rebuilds and updates the progress table in STATUS.md
+make dump       # dumps all sprites, tiles, palettes, paths and samples, plus previews, into dump/
 ```
 
-Graphics and ADPCM samples are not stored in the repository. `src/prg_data.s`
-pulls them from `baserom.nes` with `.incbin` at build time.
+No game data is stored in the repository. The first `make` extracts it from
+`baserom.nes` into `assets/` as editable files: indexed PNG tile sheets, GIMP
+palettes, nametable and path text files, and raw ADPCM samples. Every build
+converts them back (`tools/assets.py`). Edit the files in `assets/` to mod the
+game; the SHA-1 check will then report a difference, as it should.
+`make dump` writes a fresh copy (with previews: every sprite in all four
+palettes, each stage's background, and each path drawn over it) without
+touching `assets/`.
 
 ## The opcode encryption
 
@@ -54,7 +62,7 @@ Code for the sound CPU, which does not decrypt, lives in segments whose names en
 |---|---|
 | `src/main.s` | top-level file; includes everything as one module |
 | `src/header.s` | NES 2.0 header |
-| `src/prg_data.s` | data banks $00-$31 (`.incbin`) and empty banks |
+| `src/prg_data.s` | data banks $00-$31: one `.incbin` per data region (built from `assets/`) and the empty banks |
 | `src/bank3b.s` | bank $3B at $6000: sound CPU interface, sample table |
 | `src/bank3e.s` | bank $3E at $C000: the main program |
 | `src/sndcpu.s` | the sound CPU's boot stub and driver (stored in bank $3E, not encrypted) |
@@ -67,6 +75,7 @@ Code for the sound CPU, which does not decrypt, lives in segments whose names en
 | `tools/vt6502.py` | opcode table and bit swap |
 | `tools/rename.py` | rename a symbol everywhere: `tools/rename.py OldName NewName` |
 | `tools/name_ram.py` | replace raw RAM addresses in code with the names in `include/ram.inc` / `include/sound.inc` |
+| `tools/assets.py` | data converter: `extract` (ROM -> editable files + previews), `build` (files -> binary), `report` (tile/sprite usage) |
 | `tools/status.py` | progress metrics for STATUS.md |
 | `tools/bootstrap_disasm.py` | the tracing disassembler that produced the first sources. The sources are now edited by hand; do not re-run it over them |
 

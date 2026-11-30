@@ -97,11 +97,18 @@ in the NMI must match exactly for this to work.
 
 ## Prerequisites from the disassembly
 
-- [ ] Path data format and extraction (banks $1F/$20, `PathBaseTable`/`PathEndTable`)
-- [ ] Graphics: 4bpp tile layout in banks $00-$1E, VT369 palette format (PPU $3C00)
-- [ ] Nametables for the 4 stages (`NametableBankTable`/`NametableSrcTable`)
-- [ ] Metasprite data (shooter, path hole, intro banner, digits)
-- [ ] ADPCM sample format (clean-room description)
+All in [data_formats.md](data_formats.md); `tools/assets.py` extracts them.
+
+- [x] Path data format and extraction (banks $1F/$20, `PathBaseTable`/`PathEndTable`)
+- [x] Graphics: 8bpp backgrounds, 16x16 4bpp sprites, 15-bit palettes
+- [x] Nametables for the 4 stages (`NametableBankTable`/`NametableSrcTable`)
+- [x] Metasprite data (shooter, path hole, intro banner, digits)
+- [ ] ADPCM sample decoding (needs a description usable in a CC0 repo)
+
+Notes for the port: the backgrounds are 8bpp with 110-112 colours per stage,
+which fits GBA mode 4 (one 256-colour bitmap) directly after scaling.
+Sprites are 16x16 4bpp with one 16-colour palette per ball colour, which
+maps one-to-one onto GBA 4bpp OBJs and their 16 palette banks.
 
 ## Optional extras
 

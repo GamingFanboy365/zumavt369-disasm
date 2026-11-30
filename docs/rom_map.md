@@ -3,11 +3,15 @@
 512 KiB PRG ROM, no CHR ROM (OneBus: the PPU reads graphics from PRG ROM).
 Offsets are PRG ROM offsets (subtract 16 from file offsets).
 
-| ROM range | Banks | Contents | Source |
+| ROM range | Banks | Contents | Source (data: `assets/`, formats in [data_formats.md](data_formats.md)) |
 |---|---|---|---|
-| $00000-$3DFFF | $00-$1E | graphics (4bpp CHR; read by the PPU via $2012-$201A). Banks $00-$0F and $0F-$1E have very similar layouts, possibly the two plane pairs of 4bpp data. | `.incbin` |
-| $3E000-$41FFF | $1F-$20 | stage data: the 4 path tables (2 bytes, Y and X, per path step; read by `GetPathXY` via `PathBankTable`/`PathBaseTable`, lengths in `PathEndTable`), and the nametables and palettes DMA'd by `DMA_LoadNametable` / `DMA_LoadPalette` from bank $1F | `.incbin` |
-| $42000-$63C44 | $21-$31 | 9 ADPCM samples, played by the sound CPU (see `SampleTable`) | `.incbin` |
+| $00000-$01FFF | $00 | sprite graphics: 31 sprites, 16x16 4bpp (rest empty) | `gfx/sprites.png` |
+| $02000-$3DFFF | $01-$1E | background tiles, 8bpp: stage 0 at bank $01, 1 at $08, 2 at $10, 3 at $17 | `gfx/stageN_tiles.png` |
+| $3E000-$3F3F7 | $1F | sprite palette, then per stage: background palette + nametable | `palettes/*.gpl`, `stage/stageN_nt.txt` |
+| $3F3F8-$411B5 | $1F-$20 | the 4 path tables | `stage/pathN.csv` |
+| $411B6-$41FFF | $20 | empty | |
+| $42000-$63C44 | $21-$31 | 9 ADPCM samples (`SampleTable`) | `sound/sampleN.adpcm` |
+| $63C45-$63FFF | $31 | empty | |
 | $64000-$75FFF | $32-$3A | empty | `.res` |
 | $76000-$761C9 | $3B | sound CPU interface code + `SampleTable`, mapped at $6000 (`$4112 = $3B`, `$411C` bit 6) | `src/bank3b.s` |
 | $78000-$7BFFF | $3C-$3D | empty | `.res` |

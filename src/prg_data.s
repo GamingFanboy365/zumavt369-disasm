@@ -1,21 +1,103 @@
 ; =============================================================================
-; PRG ROM data banks that are not (yet) disassembled.
+; PRG ROM data banks $00-$31.
 ;
-; Their contents are copied from baserom.nes at build time, so no game assets
-; live in this repository.  See docs/rom_map.md for what each range holds.
+; Built from the editable files in assets/ by tools/assets.py (`make` runs
+; `assets.py build`); assets/ itself is extracted from baserom.nes the first
+; time you build.  No game data is stored in the repository.
+; Formats: docs/data_formats.md.  Region list: REGIONS in tools/assets.py
+; (keep this file in the same order).
+; Regions marked "not decoded yet" count as opaque in STATUS.md: their
+; container format is known, but their content cannot be edited yet.
 ; =============================================================================
 
 .segment "PRGDATA"
 
-; $00000-$3FFFF  banks $00-$1F: graphics (CHR, read by the PPU through the
-;                $2012-$201A video bank registers)
-        .incbin "baserom.nes", $10 + $00000, $40000
+; $00000-$01FFF  sprites: sprite graphics, 4bpp 16x16
+        .incbin "build/data/sprites.bin"
 
-; $40000-$41FFF  bank $20
-        .incbin "baserom.nes", $10 + $40000, $2000
+; $02000-$0FFFF  stage0_tiles: background tiles, 8bpp 8x8
+        .incbin "build/data/stage0_tiles.bin"
 
-; $42000-$63FFF  banks $21-$31
-        .incbin "baserom.nes", $10 + $42000, $22000
+; $10000-$1FFFF  stage1_tiles: background tiles, 8bpp 8x8
+        .incbin "build/data/stage1_tiles.bin"
+
+; $20000-$2DFFF  stage2_tiles: background tiles, 8bpp 8x8
+        .incbin "build/data/stage2_tiles.bin"
+
+; $2E000-$3DFFF  stage3_tiles: background tiles, 8bpp 8x8
+        .incbin "build/data/stage3_tiles.bin"
+
+; $3E000-$3E07F  sprites_pal: palette, 15-bit colours
+        .incbin "build/data/sprites_pal.bin"
+
+; $3E080-$3E15F  stage0_pal: palette, 15-bit colours
+        .incbin "build/data/stage0_pal.bin"
+
+; $3E160-$3E55F  stage0_nt: nametable + attributes
+        .incbin "build/data/stage0_nt.bin"
+
+; $3E560-$3E63B  stage1_pal: palette, 15-bit colours
+        .incbin "build/data/stage1_pal.bin"
+
+; $3E63C-$3EA3B  stage1_nt: nametable + attributes
+        .incbin "build/data/stage1_nt.bin"
+
+; $3EA3C-$3EB17  stage2_pal: palette, 15-bit colours
+        .incbin "build/data/stage2_pal.bin"
+
+; $3EB18-$3EF17  stage2_nt: nametable + attributes
+        .incbin "build/data/stage2_nt.bin"
+
+; $3EF18-$3EFF7  stage3_pal: palette, 15-bit colours
+        .incbin "build/data/stage3_pal.bin"
+
+; $3EFF8-$3F3F7  stage3_nt: nametable + attributes
+        .incbin "build/data/stage3_nt.bin"
+
+; $3F3F8-$3FA37  path0: path table, (Y, X) per step
+        .incbin "build/data/path0.bin"
+
+; $3FA38-$40229  path1: path table, (Y, X) per step
+        .incbin "build/data/path1.bin"
+
+; $4022A-$40975  path2: path table, (Y, X) per step
+        .incbin "build/data/path2.bin"
+
+; $40976-$411B5  path3: path table, (Y, X) per step
+        .incbin "build/data/path3.bin"
+
+; $411B6-$41FFF  zero fill (unused)
+        .res    $0E4A, $00
+
+; $42000-$4EFD0  sample0: ADPCM sample
+        .incbin "build/data/sample0.bin"    ; not decoded yet
+
+; $4EFD1-$5CC3A  sample1: ADPCM sample
+        .incbin "build/data/sample1.bin"    ; not decoded yet
+
+; $5CC3B-$5DA4B  sample2: ADPCM sample
+        .incbin "build/data/sample2.bin"    ; not decoded yet
+
+; $5DA4C-$5FCF7  sample3: ADPCM sample
+        .incbin "build/data/sample3.bin"    ; not decoded yet
+
+; $5FCF8-$6036A  sample4: ADPCM sample
+        .incbin "build/data/sample4.bin"    ; not decoded yet
+
+; $6036B-$609F6  sample5: ADPCM sample
+        .incbin "build/data/sample5.bin"    ; not decoded yet
+
+; $609F7-$616C2  sample6: ADPCM sample
+        .incbin "build/data/sample6.bin"    ; not decoded yet
+
+; $616C3-$63027  sample7: ADPCM sample
+        .incbin "build/data/sample7.bin"    ; not decoded yet
+
+; $63028-$63C44  sample8: ADPCM sample
+        .incbin "build/data/sample8.bin"    ; not decoded yet
+
+; $63C45-$63FFF  zero fill (unused)
+        .res    $03BB, $00
 
 ; $64000-$75FFF  banks $32-$3A: UNUSED, all zero
         .repeat 9               ; 9 x 8 KiB

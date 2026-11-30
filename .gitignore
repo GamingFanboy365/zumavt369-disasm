@@ -1,6 +1,9 @@
 *.nes
 !/src/**/*.nes
 build/
+# extracted from the user's ROM, never committed
+assets/
+dump/
 __pycache__/
 *.pyc
 

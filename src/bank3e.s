@@ -630,9 +630,9 @@ DrawGameOver_Dead:
         rts
 
 L_C561:
-        lda     #$23
+        lda     #<MSpr_GameOver
         sta     MSpr_Ptr
-        lda     #$C7
+        lda     #>MSpr_GameOver
         sta     MSpr_Ptr+1
         lda     #$58
         sta     MSpr_X
@@ -706,9 +706,9 @@ L_C5A6:
 
 
 DrawPathHole:
-        lda     #$ED
+        lda     #<MSpr_Hole
         sta     MSpr_Ptr
-        lda     #$C6
+        lda     #>MSpr_Hole
         sta     MSpr_Ptr+1
         ldx     StageLayout
         lda     PathHoleX,x
@@ -737,9 +737,9 @@ State_Intro:
         rts
 
 L_C630:
-        lda     #$F9
+        lda     #<MSpr_LevelBanner
         sta     MSpr_Ptr
-        lda     #$C6
+        lda     #>MSpr_LevelBanner
         sta     MSpr_Ptr+1
         lda     #$58
         sta     MSpr_X
@@ -822,13 +822,34 @@ HUDDigitBottom:
 PathHoleX:
         .byte   $E5,$E5,$E5,$E5
 PathHoleY:
-        .byte   $84,$84,$87,$48,$08,$00,$09,$00,$FE,$FE,$0A,$10,$0B,$00,$FF,$FF
-        .byte   $0C,$00,$FD,$FD,$0D,$00,$FD,$FD,$0E,$00,$FD,$FD,$0F,$00,$FD,$FD
-        .byte   $10,$00,$10,$00,$FF,$FF
-IntroDigitTiles:
-        .byte   $10,$00,$11,$00,$12,$00,$13,$00,$14,$00,$15,$00,$16,$00,$17,$00
-        .byte   $18,$00,$19,$00,$1A,$00,$1B,$00,$1C,$00,$1D,$00,$1E,$00,$1F,$00
-        .byte   $FF,$FF
+        .byte   $84,$84,$87,$48
+
+; ---- metasprites (DrawMetasprite) -----------------------------------------------
+; 2 bytes per cell: sprite number (16x16, see sprites.png from `make dump`),
+; attributes (bits 5-4: palette).  Control pairs: MS_SKIP = empty cell,
+; MS_ROW = next row, MS_END = end.
+MS_SKIP = $FD
+MS_ROW  = $FE
+MS_END  = $FF
+
+MSpr_Hole:                              ; the path's end hole (pyramid), 2x2
+        .byte   $08,$00, $09,$00, MS_ROW,MS_ROW
+        .byte   $0A,$10, $0B,$00, MS_END,MS_END
+
+MSpr_LevelBanner:                       ; "LEVEL" + 2 digit slots (State_Intro
+        .byte   $0C,$00, MS_SKIP,MS_SKIP ; overwrites slots 4-5 with the digits)
+        .byte   $0D,$00, MS_SKIP,MS_SKIP
+        .byte   $0E,$00, MS_SKIP,MS_SKIP
+        .byte   $0F,$00, MS_SKIP,MS_SKIP
+        .byte   $10,$00, $10,$00, MS_END,MS_END
+
+IntroDigitTiles:                        ; sprite numbers for digits 0-9 ...
+        .byte   $10,$00, $11,$00, $12,$00, $13,$00, $14,$00
+        .byte   $15,$00, $16,$00, $17,$00, $18,$00, $19,$00
+MSpr_GameOver:                          ; ... and, sharing the table, the
+        .byte   $1A,$00, $1B,$00, $1C,$00 ; "GAME OVER" banner that only the dead
+        .byte   $1D,$00, $1E,$00, $1F,$00 ; DrawGameOver_Dead uses.  No MS_SKIP
+        .byte   MS_END,MS_END           ; cells, so the letters would overlap.
 
 
 ; Mark the run of balls with the same colour as BallIndex ($FE in
@@ -1813,9 +1834,9 @@ L_CDC5:
         lda     #$00
         sta     ShotState
 L_CDD5:
-        lda     #$9A
+        lda     #<MSpr_Shooter
         sta     MSpr_Ptr
-        lda     #$CF
+        lda     #>MSpr_Shooter
         sta     MSpr_Ptr+1
         lda     #$00
         sta     MSpr_Unused
@@ -2060,12 +2081,15 @@ GetPathXY:
         sta     PathY,y
         rts
 
-PathBaseTable:
-        .byte   $F8,$93,$38,$9A,$2A,$82,$76,$89
-PathBankTable:
-        .byte   $1F,$00,$1F,$00,$20,$00,$20,$00
-PathEndTable:
-        .byte   $20,$06,$CC,$07,$2C,$07,$20,$08,$05,$00,$06,$00,$07,$00,$FF,$FF
+PathBaseTable:                          ; path table address at $8000 (2 bytes per step)
+        .word   $93F8, $9A38, $822A, $8976
+PathBankTable:                          ; 8 KiB bank mapped at $8000 (+1 at $A000)
+        .word   $001F, $001F, $0020, $0020
+PathEndTable:                           ; path length per stage (in PathPos units)
+        .word   $0620, $07CC, $072C, $0820
+
+MSpr_Shooter:                           ; the shooter, 3 sprites wide
+        .byte   $05,$00, $06,$00, $07,$00, MS_END,MS_END
 
 
 ReadJoypad:
@@ -2315,10 +2339,10 @@ UploadOAM:
         lda     OAMDMASelect
         asl     a
         tax
-        lda     UploadOAMTable,x
-        sta     VT_2022
-        lda     UploadOAMTable+1,x
-        sta     VT_2023
+        lda     SprTileBankTable,x
+        sta     VT_SPRBASE_LO
+        lda     SprTileBankTable+1,x
+        sta     VT_SPRBASE_HI
         lda     #$00
         sta     VT_DMA_CTRL
         sta     OAMADDR_HI
@@ -2349,10 +2373,10 @@ unused_SetupSplitIRQ:
         lda     ScreenIndex
         asl     a
         tax
-        lda     VT2020Table,x
-        sta     VT_2020
-        lda     VT2020Table+1,x
-        sta     VT_2021
+        lda     BGTileBankTable,x
+        sta     VT_BGBASE_LO
+        lda     BGTileBankTable+1,x
+        sta     VT_BGBASE_HI
         lda     IRQSplitPtrTable,x
         sta     IRQSplitPtr
         lda     IRQSplitPtrTable+1,x
@@ -2392,10 +2416,10 @@ IRQ_Split:
         asl     a
         asl     a
         clc
-        adc     VT2020Table,x
-        sta     VT_2020
-        lda     VT2020Table+1,x
-        sta     VT_2021
+        adc     BGTileBankTable,x
+        sta     VT_BGBASE_LO
+        lda     BGTileBankTable+1,x
+        sta     VT_BGBASE_HI
         lda     IRQSplitCount
         cmp     IRQSplitTotal
         beq     L_D1BF
@@ -2428,10 +2452,10 @@ SetVideoMode:
         lda     ScreenIndex
         asl     a
         tax
-        lda     VT2020Table,x
-        sta     VT_2020
-        lda     VT2020Table+1,x
-        sta     VT_2021
+        lda     BGTileBankTable,x
+        sta     VT_BGBASE_LO
+        lda     BGTileBankTable+1,x
+        sta     VT_BGBASE_HI
         jsr     DMA_LoadPalette
         jsr     DMA_LoadNametable
         rts
@@ -2705,20 +2729,23 @@ VideoModeTable:                         ; per ScreenIndex: HIRES, ENHANCED, SPRM
         .byte   $12,$0F,$0B,$80         ; 12
         .byte   $12,$0F,$0B,$80         ; 13
         .byte   $12,$0F,$0B,$80         ; 14
-VT2020Table:
-        .byte   $01,$00,$08,$00,$10,$00,$17,$00
+; Per-stage data locations (see docs/data_formats.md).  Addresses are in
+; bank $1F mapped at $8000; each DMA copies 256-byte blocks.
+BGTileBankTable:                            ; background tile base ($2020/$2021), 8 KiB banks
+        .word   $0001, $0008, $0010, $0017
 PaletteBankTable:
-        .byte   $1F,$00,$1F,$00,$1F,$00,$1F,$00
-PaletteSrcTable:
-        .byte   $80,$80,$60,$85,$3C,$8A,$18,$8F
+        .word   $001F, $001F, $001F, $001F
+PaletteSrcTable:                        ; background palette -> PPU $3C00 (512 bytes copied)
+        .word   $8080, $8560, $8A3C, $8F18
 NametableBankTable:
-        .byte   $1F,$00,$1F,$00,$1F,$00,$1F,$00
-NametableSrcTable:
-        .byte   $60,$81,$3C,$86,$18,$8B,$F8,$8F
-Palette2Table:
-        .byte   $1F,$00,$00,$80
-UploadOAMTable:
-        .byte   $00,$00
+        .word   $001F, $001F, $001F, $001F
+NametableSrcTable:                      ; nametable + attributes -> PPU $2000 (1 KiB)
+        .word   $8160, $863C, $8B18, $8FF8
+Palette2Table:                          ; sprite palette -> PPU $3E00 (512 bytes copied)
+        .byte   $1F,$00
+        .word   $8000
+SprTileBankTable:                       ; sprite tile base ($2022/$2023), 8 KiB banks;
+        .word   $0000                   ; one entry, OAMDMASelect is always 0
 SndCPU_Vectors:                         ; -> sound CPU $1FF4-$1FFF
         .addr   Snd_NMI, Snd_NMI        ; $1FF4, $1FF6: not used by a 6502
         .addr   Snd_IRQ                 ; $1FF8: IRQ (sample timer)
