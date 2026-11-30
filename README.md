@@ -4,10 +4,19 @@ A disassembly of the Zuma game for a VT369-based plug & play / handheld
 (NES 2.0 mapper 256, submapper 13). The game was programmed by Cube Technology.
 It rebuilds into a ROM that is **byte-identical** to the original.
 
+<!-- progress:begin -->
+**Disassembly progress: 63%**
+
+`███████████████████░░░░░░░░░░░`
+
+Byte-identical rebuild: yes. Details and how the percentage is computed: [STATUS.md](STATUS.md).
+<!-- progress:end -->
+
 - Progress: [STATUS.md](STATUS.md)
 - Unused content: [docs/unused.md](docs/unused.md)
 - ROM layout: [docs/rom_map.md](docs/rom_map.md)
-- Hardware notes (opcode encryption, registers, sources): [docs/hardware.md](docs/hardware.md)
+- Hardware notes (opcode encryption, VT369 registers and behaviour, sources): [docs/hardware.md](docs/hardware.md)
+- Plan for a 60 fps Game Boy Advance build: [docs/gba_port.md](docs/gba_port.md)
 
 ## Building
 
@@ -54,7 +63,8 @@ Put code for the (non-encrypting) sound CPU in a segment whose name ends in
 | `zuma.cfg` | ld65 memory layout (ROM file order) |
 | `tools/vtcrypt.py` | post-link opcode encryption |
 | `tools/vt6502.py` | opcode table and bit swap |
-| `tools/rename.py` | rename a symbol everywhere: `tools/rename.py sub_C5FD DrawScore` |
+| `tools/rename.py` | rename a symbol everywhere: `tools/rename.py OldName NewName` |
+| `tools/name_ram.py` | replace raw RAM addresses in code with the names defined in `include/ram.inc` |
 | `tools/status.py` | progress metrics for STATUS.md |
 | `tools/bootstrap_disasm.py` | the tracing disassembler that produced the first sources. The sources are now edited by hand; do not re-run it over them |
 

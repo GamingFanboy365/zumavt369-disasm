@@ -32,8 +32,8 @@ def main():
     for old, new in pairs:
         pat = re.compile(r'(?<![\w@])%s(?![\w])' % re.escape(old))
         for f, t in texts.items():
-            if re.search(r'(?<![\w@])%s(?![\w])' % re.escape(new), t) and old != new:
-                raise SystemExit('rename %s -> %s: %s already uses %s' % (old, new, f, new))
+            if re.search(r'^\s*%s\s*(:|=)' % re.escape(new), t, re.M) and old != new:
+                raise SystemExit('rename %s -> %s: %s already defines %s' % (old, new, f, new))
         hits = 0
         for f in files:
             texts[f], n = pat.subn(new, texts[f])

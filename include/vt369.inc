@@ -35,7 +35,7 @@ VT_CHRBANK_SEL  = $201A         ; 7-3 RV6, 2-0 VB0S
 VT369_HIRES     = $201C         ; bit 2: hi-res (half-pixel) mode
 VT369_SPRMODE   = $201D         ; bit 0: 512-byte OAM / new sprite mode
 VT369_ENHANCED  = $201E         ; non-zero: VT369 enhanced (palette RAM $3C00+) mode
-VT_2020         = $2020         ; VT369 PPU, purpose unknown (written from table at D_D3FE)
+VT_2020         = $2020         ; VT369 PPU, purpose unknown (written from table at VT2020Table)
 VT_2021         = $2021
 VT_2022         = $2022
 VT_2023         = $2023
@@ -80,14 +80,19 @@ VT_PRG6000      = $4112         ; VT369: 8K ROM bank at $6000 (if $411C bit 6)
 VT_CPUSPEED     = $411C         ; 7: 5.37 MHz mode + fast DMA, 6: ROM at $6000
 VT_412D         = $412D         ; DMA middle address related (0 clears it)
 
-VT_ALU_A0       = $4130         ; $4130-$4133 operand A (32 bit), result read back here
+VT_ALU_A0       = $4130         ; $4130-$4133 operand A (32 bit)
 VT_ALU_A1       = $4131
 VT_ALU_A2       = $4132
 VT_ALU_A3       = $4133
 VT_ALU_MUL_LO   = $4134         ; $4134/$4135 multiplier; write to $4135 starts A.lo16 * B
 VT_ALU_MUL_HI   = $4135
-VT_ALU_DIV_LO   = $4136         ; $4136/$4137 divisor; write to $4137 starts A / B, rem -> $4134
+VT_ALU_DIV_LO   = $4136         ; $4136/$4137 divisor; write to $4137 starts A / B, rem -> $4134.
+                                ; Zuma polls $4136 until it reads 0, as a busy flag (ALU_Wait)
 VT_ALU_DIV_HI   = $4137
+VT_ALU_RES0     = $4138         ; $4138-$413B: result (product / quotient), read
+VT_ALU_RES1     = $4139
+VT_ALU_RES2     = $413A
+VT_ALU_RES3     = $413B
 
 VT_GPIO0        = $4140         ; $4140-$415F: GPIO ports 0-3, 8 registers each
 VT_GPIO_4144    = $4144

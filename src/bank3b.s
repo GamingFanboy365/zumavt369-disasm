@@ -223,11 +223,11 @@ Sound_UploadDriver:
 L_6146:
         lda     SndCPU_Program,y
         sta     $4900,x
-        lda     D_D558,y
+        lda     SndCPU_Program+$100,y
         sta     $4A00,x
-        lda     D_D658,y
+        lda     SndCPU_Program+$200,y
         sta     $4B00,x
-        lda     D_D758,y
+        lda     SndCPU_Program+$300,y
         sta     $4C00,x
         inx
         iny
@@ -244,7 +244,7 @@ L_6166:
         ldx     #$00
         ldy     #$00
 L_6176:
-        lda     D_D42A+2,y
+        lda     SndCPU_Vectors,y
         sta     $4FF4,x
         inx
         iny

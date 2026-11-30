@@ -3,3 +3,8 @@
 build/
 __pycache__/
 *.pyc
+
+# local tools that must never be committed (emulator builds etc.)
+furb*/
+furb_cli*
+*.zip
