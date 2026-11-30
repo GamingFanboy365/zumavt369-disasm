@@ -6,8 +6,8 @@
 ; time you build.  No game data is stored in the repository.
 ; Formats: docs/data_formats.md.  Region list: REGIONS in tools/assets.py
 ; (keep this file in the same order).
-; Regions marked "not decoded yet" count as opaque in STATUS.md: their
-; container format is known, but their content cannot be edited yet.
+; Regions marked "not editable yet" count as opaque in STATUS.md: they can be
+; decoded to WAV (tools/adpcm.py) but there is no encoder to build them back.
 ; =============================================================================
 
 .segment "PRGDATA"
@@ -70,31 +70,31 @@
         .res    $0E4A, $00
 
 ; $42000-$4EFD0  sample0: ADPCM sample
-        .incbin "build/data/sample0.bin"    ; not decoded yet
+        .incbin "build/data/sample0.bin"    ; not editable yet
 
 ; $4EFD1-$5CC3A  sample1: ADPCM sample
-        .incbin "build/data/sample1.bin"    ; not decoded yet
+        .incbin "build/data/sample1.bin"    ; not editable yet
 
 ; $5CC3B-$5DA4B  sample2: ADPCM sample
-        .incbin "build/data/sample2.bin"    ; not decoded yet
+        .incbin "build/data/sample2.bin"    ; not editable yet
 
 ; $5DA4C-$5FCF7  sample3: ADPCM sample
-        .incbin "build/data/sample3.bin"    ; not decoded yet
+        .incbin "build/data/sample3.bin"    ; not editable yet
 
 ; $5FCF8-$6036A  sample4: ADPCM sample
-        .incbin "build/data/sample4.bin"    ; not decoded yet
+        .incbin "build/data/sample4.bin"    ; not editable yet
 
 ; $6036B-$609F6  sample5: ADPCM sample
-        .incbin "build/data/sample5.bin"    ; not decoded yet
+        .incbin "build/data/sample5.bin"    ; not editable yet
 
 ; $609F7-$616C2  sample6: ADPCM sample
-        .incbin "build/data/sample6.bin"    ; not decoded yet
+        .incbin "build/data/sample6.bin"    ; not editable yet
 
 ; $616C3-$63027  sample7: ADPCM sample
-        .incbin "build/data/sample7.bin"    ; not decoded yet
+        .incbin "build/data/sample7.bin"    ; not editable yet
 
 ; $63028-$63C44  sample8: ADPCM sample
-        .incbin "build/data/sample8.bin"    ; not decoded yet
+        .incbin "build/data/sample8.bin"    ; not editable yet
 
 ; $63C45-$63FFF  zero fill (unused)
         .res    $03BB, $00

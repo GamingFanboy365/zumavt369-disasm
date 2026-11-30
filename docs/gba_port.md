@@ -78,9 +78,10 @@ start/stop/loop behaviour, per-channel volume, and a clipped sum of the
 channels. The sample rate comes from its timer period ($FAC2).
 
 Licensing: this repository is CC0, while NintendulatorNRS/Furbtendulator,
-whose source documents the VT369 ADPCM format, is GPL. Its decoder must not
-be copied in. Write the decoder from a plain description of the format, or
-keep any GPL-derived helper outside this repository.
+whose source documents the VT369 ADPCM format, is GPL. The decoder in
+`tools/adpcm.py` is a clean-room implementation and the step table is read
+from a user-supplied file at build time, so the GBA build can decode the
+samples without any GPL material in the repository.
 
 ## Input
 
@@ -103,7 +104,7 @@ All in [data_formats.md](data_formats.md); `tools/assets.py` extracts them.
 - [x] Graphics: 8bpp backgrounds, 16x16 4bpp sprites, 15-bit palettes
 - [x] Nametables for the 4 stages (`NametableBankTable`/`NametableSrcTable`)
 - [x] Metasprite data (shooter, path hole, intro banner, digits)
-- [ ] ADPCM sample decoding (needs a description usable in a CC0 repo)
+- [x] ADPCM sample decoding (`tools/adpcm.py`; the GBA build will need the user's step table at build time, like `make dump`)
 
 Notes for the port: the backgrounds are 8bpp with 110-112 colours per stage,
 which fits GBA mode 4 (one 256-colour bitmap) directly after scaling.

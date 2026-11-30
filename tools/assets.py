@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Convert Zuma's data banks between the ROM's binary formats and editable files.
 
-    assets.py extract baserom.nes assets/     ROM -> editable files (+ previews)
+    assets.py extract baserom.nes assets/ [--adpcm-table FILE]
+                                              ROM -> editable files (+ previews)
     assets.py build assets/ build/data/       editable files -> .bin for the ROM
     assets.py report baserom.nes              unused tiles / sprites
 
 extract also writes previews/ (not used by the build): every sprite in all
-four palettes, each stage's background, and each path drawn over it.
+four palettes, each stage's background, and each path drawn over it.  With
+--adpcm-table (or the ADPCM_TABLE environment variable) it also decodes
+each sample to sound/sampleN.wav for listening; see tools/adpcm.py for the
+table file.  The WAVs are previews: the build uses the .adpcm files.
 
 Every data region of PRG ROM banks $00-$31 is listed once in REGIONS, and both
 directions use that list, so `make` (which builds the ROM from the
@@ -25,9 +29,13 @@ Editable formats:
                    all four tiles of each 16x16 block must share them.
   stage/path*.csv  path: one "y,x" screen position per path step.
   sound/*.adpcm    raw VT369 ADPCM samples (25-byte frames, $FF end marker).
-                   Not decoded here: see docs/data_formats.md.
+                   Decoded to .wav only with an external step table, and not
+                   re-encoded: see tools/adpcm.py and docs/data_formats.md.
 """
 import os, struct, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import adpcm
 
 from PIL import Image
 
@@ -240,7 +248,7 @@ def write(path, data):
     open(path, 'wb' if isinstance(data, bytes) else 'w').write(data)
 
 
-def extract(rom_path, root):
+def extract(rom_path, root, adpcm_table=None):
     prg = load_prg(rom_path)
     region = {n: prg[a:b] for n, a, b, k, e in REGIONS}
     pals = {n[:-4]: decode_pal(region[n]) for n, a, b, k, e in REGIONS if k == 'pal'}
@@ -265,6 +273,8 @@ def extract(rom_path, root):
             write(out, path_to_csv(data))
         elif kind == 'adpcm':
             write(out, check_adpcm(data, name))
+            if adpcm_table:
+                adpcm.write_wav(out[:-len('.adpcm')] + '.wav', adpcm.decode(data, adpcm_table))
     previews(prg, region, pals, os.path.join(root, 'preview'))
     write(os.path.join(root, '.extracted'), 'extracted from %s\n' % os.path.basename(rom_path))
     print('assets: extracted %d regions to %s' % (sum(1 for r in REGIONS if r[3] != 'zero'), root))
@@ -379,8 +389,13 @@ def main():
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
     cmd = sys.argv[1]
-    if cmd == 'extract' and len(sys.argv) == 4:
-        extract(sys.argv[2], sys.argv[3])
+    if cmd == 'extract' and len(sys.argv) in (4, 6):
+        table = os.environ.get('ADPCM_TABLE') or None
+        if len(sys.argv) == 6:
+            if sys.argv[4] != '--adpcm-table':
+                raise SystemExit(__doc__)
+            table = sys.argv[5]
+        extract(sys.argv[2], sys.argv[3], adpcm.load_table(table) if table else None)
     elif cmd == 'build' and len(sys.argv) == 4:
         build(sys.argv[2], sys.argv[3])
     elif cmd == 'report':

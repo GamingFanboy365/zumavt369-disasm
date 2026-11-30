@@ -36,6 +36,7 @@ included:
 make            # builds build/zuma.nes and checks its SHA-1
 make status     # rebuilds and updates the progress table in STATUS.md
 make dump       # dumps all sprites, tiles, palettes, paths and samples, plus previews, into dump/
+make dump ADPCM_TABLE=path/to/ADPCM_VT369.cpp   # ...and the samples as WAV
 ```
 
 No game data is stored in the repository. The first `make` extracts it from
@@ -76,6 +77,7 @@ Code for the sound CPU, which does not decrypt, lives in segments whose names en
 | `tools/rename.py` | rename a symbol everywhere: `tools/rename.py OldName NewName` |
 | `tools/name_ram.py` | replace raw RAM addresses in code with the names in `include/ram.inc` / `include/sound.inc` |
 | `tools/assets.py` | data converter: `extract` (ROM -> editable files + previews), `build` (files -> binary), `report` (tile/sprite usage) |
+| `tools/adpcm.py` | ADPCM -> WAV decoder (clean-room; the step table is read from a file you supply, see docs/data_formats.md) |
 | `tools/status.py` | progress metrics for STATUS.md |
 | `tools/bootstrap_disasm.py` | the tracing disassembler that produced the first sources. The sources are now edited by hand; do not re-run it over them |
 

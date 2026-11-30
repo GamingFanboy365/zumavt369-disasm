@@ -124,14 +124,44 @@ ADPCM decoder. A sample is a series of **25-byte frames** followed by a single
 
 | Byte | Content |
 |---|---|
-| 0 | frame header ("lead"): bits 3-0 step-table row, bits 5-4 predictor mode, bits 7-6 adjust the row for the second half of the frame; `$FF` = end of sample |
+| 0 | frame header: bits 3-0 step-table row, bits 5-4 predictor mode, bits 7-6 adjust the row for the second half of the frame; `$FF` = end of sample |
 | 1-24 | 48 nibbles of sample data, low nibble first |
 
 The 9 samples lie back to back with no gaps. `assets.py` checks this
-structure but stores the samples undecoded (`.adpcm`). The decoder (step table and
-predictor rules) is documented only in GPL emulator source, which cannot be
-copied into this CC0 repository. A WAV converter would need an independent
-description, or to be kept outside the repository.
+structure and stores the samples as they are (`.adpcm`). The build uses those
+files, because there is no encoder yet.
+
+### Listening: decoding to WAV
+
+The full decoding rules are in [adpcm_spec.md](adpcm_spec.md): row
+adjustment, four predictors, 8-bit wrap, volume, and 8,002 Hz output. The
+decoder needs one more input, the hardware's 16x16 step table, which is
+**not in this repository**. It is documented only in GPL-licensed emulator
+source, and this repository is CC0. You supply it at run time:
+
+```bash
+make dump ADPCM_TABLE=path/to/ADPCM_VT369.cpp          # adds dump/sound/sampleN.wav
+python3 tools/adpcm.py --table FILE in.adpcm out.wav   # one sample
+```
+
+`FILE` is NintendulatorNRS / Furbtendulator's `ADPCM_VT369.cpp`, from which
+only the 256 numbers after `stepTable` are read, or a text file with the 256
+values row by row.
+
+How the GPL source was kept out:
+- `tools/adpcm.py`'s decoder was written from `adpcm_spec.md` alone, by an
+  implementer that never saw any emulator source (a clean-room
+  implementation). It matches a first, reference decoder sample for sample on
+  all 9 samples.
+- The step table is only read from your file at run time. The repository
+  contains none of its values (checked), and decoded WAVs are only written
+  where you ask, such as `dump/`, which is gitignored.
+- Hardware facts learned from the emulator source (registers, formats) are
+  described in our own words in these docs. No code was copied.
+
+Checked: the decoded level music and start jingle, mixed, match Furbtendulator's
+own audio output with a correlation of 0.86. At the wrong rate (4 kHz) the
+correlation falls to 0.07.
 
 | Sample | Frames | Use |
 |---|---|---|

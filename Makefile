@@ -3,7 +3,9 @@
 #   make          build build/zuma.nes and check it against the original
 #   make status   rebuild and update the progress table in STATUS.md
 #   make dump     extract all graphics, palettes, paths and samples (plus
-#                 previews) from baserom.nes into dump/, leaving assets/ alone
+#                 previews) from baserom.nes into dump/, leaving assets/ alone.
+#                 make dump ADPCM_TABLE=path/to/ADPCM_VT369.cpp also writes
+#                 the samples as WAV (see tools/adpcm.py)
 #   make clean
 #
 # Needs cc65 (ca65/ld65), python3 and baserom.nes (the original ROM,
@@ -49,7 +51,7 @@ status: check
 
 dump: | baserom.nes
 	rm -rf dump
-	$(PYTHON) tools/assets.py extract baserom.nes dump
+	$(PYTHON) tools/assets.py extract baserom.nes dump $(if $(ADPCM_TABLE),--adpcm-table $(ADPCM_TABLE))
 
 baserom.nes:
 	@echo "baserom.nes missing: copy the original ROM here (sha1 $(SHA1))" >&2; exit 1
