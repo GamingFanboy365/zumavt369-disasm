@@ -11,7 +11,8 @@ Offsets are PRG ROM offsets (subtract 16 from file offsets).
 | $64000-$75FFF | $32-$3A | empty | `.res` |
 | $76000-$761C9 | $3B | sound CPU interface code + `SampleTable`, mapped at $6000 (`$4112 = $3B`, `$411C` bit 6) | `src/bank3b.s` |
 | $78000-$7BFFF | $3C-$3D | empty | `.res` |
-| $7C000-$7D81C | $3E | main program, fixed at $C000-$DFFF; includes the sound CPU driver (plain 6502) at $D438-$D857 | `src/bank3e.s` |
+| $7C000-$7D437 | $3E | main program, fixed at $C000-$DFFF | `src/bank3e.s` |
+| $7D438-$7D857 | $3E | sound CPU boot stub (runs at $1F60) and driver (runs at $0200), plain 6502 | `src/sndcpu.s` |
 | $7E000-$7FFFF | $3F | empty apart from the vectors, fixed at $E000-$FFFF | `src/bank3f.s` |
 
 Note on bank numbers at $C000/$E000: the hardware fixes those windows to banks

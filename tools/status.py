@@ -16,6 +16,9 @@ usage: status.py BUILD/zuma.dbg STATUS.md
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vtcrypt import parse, is_instruction, LABEL
+from vt6502 import SOUND_OPS
+
+SOUND_MNEMONICS = {m for m, _ in SOUND_OPS.values()}
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUTO = re.compile(r'^(sub|L|D|unused)_[0-9A-F]{4}$')
@@ -27,9 +30,9 @@ def kind_of(text):
     t = LABEL.sub('', t, count=1).strip()
     if not t:
         return None
-    if is_instruction(text):
-        return 'code'
     w = t.split()[0].lower()
+    if is_instruction(text) or w in SOUND_MNEMONICS:
+        return 'code'
     if w in ('.byte', '.word', '.addr', '.dbyt', '.faraddr', '.dword', '.lobytes', '.hibytes'):
         return 'data'
     if w == '.incbin':
@@ -71,7 +74,9 @@ def main():
     # labels / subroutines / RAM operands, from sources
     labels = auto = subs = subs_auto = ins = raw_ram = named_ram = 0
     branch_auto = 0
-    ram_names = set(re.findall(r'^\s*([A-Za-z_]\w*)\s*=\s*\$', open(os.path.join(ROOT, 'include', 'ram.inc')).read(), re.M))
+    ram_names = set()
+    for inc in ('ram.inc', 'sound.inc'):
+        ram_names |= set(re.findall(r'^\s*([A-Za-z_]\w*)\s*=\s*\$', open(os.path.join(ROOT, 'include', inc)).read(), re.M))
     unused_ins = 0
     in_unused = False
     jsr_targets = set()
@@ -83,7 +88,7 @@ def main():
                 jsr_targets.add(m.group(1))
     for f in srcs:
         for line in open(f):
-            if line.startswith('; UNUSED'):
+            if line.startswith('; UNUSED: nothing in the game refers to this code.'):
                 in_unused = True
             elif line.startswith('; ---- end of unused'):
                 in_unused = False
@@ -96,7 +101,8 @@ def main():
                 if name in jsr_targets or name.startswith('unused_'):
                     subs += 1
                     subs_auto += bool(AUTO.match(name))
-            if is_instruction(line):
+            first = line.split(';', 1)[0].split()
+            if is_instruction(line) or (first and not line[:1].strip() and first[0] in SOUND_MNEMONICS):
                 ins += 1
                 unused_ins += in_unused
                 op = line.split(';', 1)[0].split(None, 1)

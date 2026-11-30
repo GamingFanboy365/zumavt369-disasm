@@ -24,6 +24,7 @@ they are written as 5-digit ROM offsets (`$xxxxx`, PRG ROM without header).
 | $6034-$604B | `unused_Sound_StopCh0`..`unused_Sound_StopCh3` | Stop channel 0-3. | unreferenced |
 | $60BA-$60DA | `unused_Sound_Stop` | The routine behind the stop functions. | only called from unused code |
 | $60DB-$60E1 | `unused_Sound_IsPlaying` | Returns whether channel X is busy. | unreferenced |
+| $6183-$6186 | `unused_Sound_GetStatus54` | `lda $4854 / rts`: reads a mailbox byte that the sound driver never writes. | unreferenced |
 
 Interrupt handler table: `InterruptJumpTable` supports several NMI/IRQ handler
 pairs (`SetNMIHandler`/`SetIRQHandler` take an index), but the game only ever
@@ -45,6 +46,21 @@ Unused paths inside used routines:
 | `IRQSplitPtrTable` ($D3A7) | Pointers to scanline lists for raster splits | Only read by `unused_SetupSplitIRQ`. |
 | `SndCPU_Vectors` $1FF4/$1FF6 entries | Two extra words before the 6502 vectors | Never used by a 6502; probably padding. |
 
+## Sound CPU driver
+
+The driver (`src/sndcpu.s`) is a general 4-channel ADPCM player; Zuma uses
+only part of it.
+
+| What | Notes |
+|---|---|
+| Channel 3 | The driver mixes 4 channels; the game only starts channels 0-2 (`unused_Sound_PlayCh3` would use channel 3). |
+| Per-channel mute (`Snd_Mute`, $18F7-$18FA) and master mute (`Snd_MuteAll`, $18FB) | Checked every sample, but the main CPU never sets them. |
+| Hardware adder ($2204-$2207) | Set up at init, never triggered. |
+| `Snd_Unused37`, `Snd_Unused43`, `Snd_Unused4F`, `Snd_Status54` | Cleared, never read by anyone. |
+| Vectors $1FF4/$1FF6 | Two words before the 6502 vectors, both pointing at the dummy NMI handler. |
+| $05C5-$05FF of the upload block, and the 128 bytes copied after the boot stub | Uploaded but never executed (zero / the start of the driver). |
+| **Bug in the loop restart** | `Snd_CheckLoop` resets a channel's position with `sta $4805,y`, the main CPU's address for it. On the sound CPU that is ROM, so the write is lost. It is harmless in practice: a sample only ends on a frame boundary, where the position is already 48. |
+
 ## Unused / dead RAM variables
 
 | RAM | Name | Notes |
@@ -62,7 +78,8 @@ Unused paths inside used routines:
 | Where | What | Notes |
 |---|---|---|
 | $C3A2-$C3C8 | `"Cube Technology Company"` `"Write By Anthony"` | Developer credit, never displayed. It sits between the LCD init table and the reset code. |
-| `SampleTable` bytes 3-7 of each entry | always $00 | Only the 3-byte sample address is read. |
+| `SampleTable` bytes 3 and 5-7 of each entry | always $00 | Bytes 0-2 (address) and 4 (loop flag) are read; the rest is never read. |
+| $613C-$6141 (bank $3B) | 6 bytes between `Sound_SetVolume` and `Sound_UploadDriver` | Nothing refers to them. |
 
 ## Empty space
 

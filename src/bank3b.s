@@ -4,6 +4,7 @@
 
 .include "vt369.inc"
 .include "ram.inc"
+.include "sound.inc"
 
 .segment "BANK3B"
 
@@ -74,17 +75,22 @@ unused_Sound_StopCh3:
 ; ---- end of unused code ----
 
 
-; Play sample A on channel X (waits for the sound CPU to acknowledge).
-; Only the 24-bit sample address (bytes 0-2 of the SampleTable entry) is used.
+; Play sample A on channel X:
+; 1. wait for the next sound tick, so the driver is not in the middle of an IRQ
+; 2. set the channel's current and start address from SampleTable, reset its
+;    ADPCM state (outputs 0, position 48 = read a frame header first)
+; 3. set the loop flag from byte 4 of the entry
+; 4. raise the channel's Start bit, wait until the driver reports it Active,
+;    then drop the Start bit again (the driver starts channels on a 0->1 edge)
 Sound_Play:
         pha
-        lda     $48F6
-L_6050:
+        lda     SndMB_Tick
+Sound_Play_WaitTick:
         nop
-        cmp     $48F6
-        beq     L_6050
+        cmp     SndMB_Tick
+        beq     Sound_Play_WaitTick
         lda     #$00
-        sta     $484F
+        sta     SndMB_Unused4F
         pla
         clc
         asl     a
@@ -97,41 +103,41 @@ L_6050:
         asl     a
         tax
         lda     SampleTable,y
-        sta     $4830,x
-        sta     $4860,x
+        sta     SndMB_CurAddr,x
+        sta     SndMB_StartAddr,x
         iny
         lda     SampleTable,y
-        sta     $4831,x
-        sta     $4861,x
+        sta     SndMB_CurAddr+1,x
+        sta     SndMB_StartAddr+1,x
         iny
         lda     SampleTable,y
-        sta     $4832,x
-        sta     $4862,x
+        sta     SndMB_CurAddr+2,x
+        sta     SndMB_StartAddr+2,x
         txa
         asl     a
         tax
         lda     #$00
-        sta     $4803,x
-        sta     $4804,x
+        sta     SndMB_ADPCM+3,x
+        sta     SndMB_ADPCM+4,x
         lda     #$30
-        sta     $4805,x
+        sta     SndMB_ADPCM+5,x
         pla
         tax
-        lda     SampleTable+2,y
-        sta     $48FC,x
-        lda     $4828,x
+        lda     SampleTable+2,y         ; Y = entry + 2 here, so this is byte 4
+        sta     SndMB_Loop,x
+        lda     SndMB_ChanBit,x
         pha
-        ora     $484C
-        sta     $484C
-L_60A5:
-        lda     $484C
-        and     $484D
-        and     $4828,x
-        beq     L_60A5
+        ora     SndMB_Start
+        sta     SndMB_Start
+Sound_Play_WaitStarted:
+        lda     SndMB_Start
+        and     SndMB_Active
+        and     SndMB_ChanBit,x
+        beq     Sound_Play_WaitStarted
         pla
         eor     #$0F
-        and     $484C
-        sta     $484C
+        and     SndMB_Start
+        sta     SndMB_Start
         rts
 
 
@@ -141,25 +147,25 @@ L_60A5:
 
 unused_Sound_Stop:
         lda     #$00
-        sta     $48FC,x
-        lda     $4828,x
+        sta     SndMB_Loop,x
+        lda     SndMB_ChanBit,x
         pha
-        ora     $484E
-        sta     $484E
+        ora     SndMB_Stop
+        sta     SndMB_Stop
 L_60C9:
-        lda     $484D
-        and     $4828,x
+        lda     SndMB_Active
+        and     SndMB_ChanBit,x
         bne     L_60C9
         pla
         eor     #$0F
-        and     $484E
-        sta     $484E
+        and     SndMB_Stop
+        sta     SndMB_Stop
         rts
 
 
 unused_Sound_IsPlaying:
-        lda     $4828,x
-        and     $484D
+        lda     SndMB_ChanBit,x
+        and     SndMB_Active
         rts
 
 ; ---- end of unused code ----
@@ -169,31 +175,31 @@ unused_Sound_IsPlaying:
 ; the driver (Sound_UploadDriver) and start the sound CPU ($4162 = $0D).
 Sound_Init:
         lda     #$FA
-        sta     $483F
+        sta     SndMB_PeriodHi
         lda     #$C2
-        sta     $483B
+        sta     SndMB_PeriodLo
         lda     #$04
         sta     $2102
         lda     #$00
-        sta     $484C
-        sta     $484D
-        sta     $4837
-        sta     $4820
-        sta     $4821
-        sta     $4822
-        sta     $4823
-        sta     $4824
-        sta     $4825
-        sta     $4826
-        sta     $4827
-        sta     $484E
-        sta     $4854
+        sta     SndMB_Start
+        sta     SndMB_Active
+        sta     SndMB_Unused37
+        sta     SndMB_Out
+        sta     SndMB_Out+1
+        sta     SndMB_Out+2
+        sta     SndMB_Out+3
+        sta     SndMB_Out+4
+        sta     SndMB_Out+5
+        sta     SndMB_Out+6
+        sta     SndMB_Out+7
+        sta     SndMB_Stop
+        sta     SndMB_Status54
         ldx     #$00
         sec
         lda     #$00
 L_611F:
         rol     a
-        sta     $4828,x
+        sta     SndMB_ChanBit,x
         inx
         cpx     #$08
         bne     L_611F
@@ -211,9 +217,10 @@ Sound_SetVolume:
         asl     a
         tax
         tya
-        sta     $4802,x
+        sta     SndMB_ADPCM+2,x
         rts
 
+; Unused data: 6 bytes nothing refers to (two ADPCM-frame-like triplets?)
         .byte   $06,$38,$B4,$06,$2C,$B4
 
 
@@ -222,13 +229,13 @@ Sound_UploadDriver:
         ldy     #$00
 L_6146:
         lda     SndCPU_Program,y
-        sta     $4900,x
+        sta     SndMB_Code,x
         lda     SndCPU_Program+$100,y
-        sta     $4A00,x
+        sta     SndMB_Code+$100,x
         lda     SndCPU_Program+$200,y
-        sta     $4B00,x
+        sta     SndMB_Code+$200,x
         lda     SndCPU_Program+$300,y
-        sta     $4C00,x
+        sta     SndMB_Code+$300,x
         inx
         iny
         bne     L_6146
@@ -236,7 +243,7 @@ L_6146:
         ldy     #$00
 L_6166:
         lda     SndCPU_BootStub,y
-        sta     $4F60,x
+        sta     SndMB_Boot,x
         inx
         iny
         cpx     #$A0
@@ -245,17 +252,30 @@ L_6166:
         ldy     #$00
 L_6176:
         lda     SndCPU_Vectors,y
-        sta     $4FF4,x
+        sta     SndMB_Vectors,x
         inx
         iny
         cpx     #$0C
         bne     L_6176
         rts
 
-        .byte   $AD,$54,$48,$60
-; 9 ADPCM samples, 8 bytes per entry, but only bytes 0-2 (24-bit ROM address
-; of the sample, in banks $21-$31) are read; bytes 3-7 are always 0 and the
-; last entry is cut to its 3 used bytes.  All 9 samples are played.
+
+; ----------------------------------------------------------------------------
+; UNUSED: nothing in the game refers to this code.
+; ----------------------------------------------------------------------------
+
+unused_Sound_GetStatus54:
+        lda     SndMB_Status54          ; the driver never writes this
+        rts
+
+; ---- end of unused code ----
+
+; 9 ADPCM samples, 8 bytes per entry:
+;   bytes 0-2  24-bit ROM address of the sample (banks $21-$31)
+;   byte  4    loop flag (-> SndMB_Loop): samples 0 and 1, the music, loop
+;   bytes 3, 5-7  always 0, never read
+; The last entry is cut short after its address; its loop byte is read from
+; whatever follows (zero fill).  All 9 samples are played.
 SampleTable:
         .byte   $00,$20,$04,$00,$01,$00,$00,$00,$D1,$EF,$04,$00,$01,$00,$00,$00
         .byte   $3B,$CC,$05,$00,$00,$00,$00,$00,$4C,$DA,$05,$00,$00,$00,$00,$00

@@ -99,19 +99,57 @@ handheld or a multicart.
 
 ### Sound CPU
 
-The second 6502 is started by writing $0D to $4162 after its program has
-been put into shared RAM:
+A second 6502 core, started by writing $0D to $4162 once its program is in
+shared RAM. It does not decrypt opcodes. Everything below is in
+`include/sound.inc`, and the driver itself is in `src/sndcpu.s`.
 
-| Sound CPU | Main CPU | What |
+Memory: $0000-$1FFF RAM (8 KiB; $1800-$1FFF is the main CPU's $4800-$4FFF),
+$2000-$2FFF registers.
+
+Extra opcodes, on top of NMOS 6502 (ca65 macros in `sound.inc`):
+
+| Opcode | Mnemonic | Operation |
 |---|---|---|
-| $1900-$1CFF | $4900-$4CFF | 1 KiB driver (`SndCPU_Program`), copied to sound CPU $0200 by the boot stub |
-| $1F60-$1FFF | $4F60-$4FFF | boot stub (`SndCPU_BootStub`) |
-| $1FF4-$1FFF | $4FF4-$4FFF | vectors: reset $1F60, IRQ $02A0 |
-| $1800-$18FF | $4800-$48FF | mailbox: per-channel sample address at $4830+4n / $4860+4n, volume at $4802+8n, start flags $484C, busy $484D, stop $484E, ack $48F6 |
+| $C2 / $D2 | `phx` / `phy` | push X / Y |
+| $3C / $34 | `plx` / `ply` | pull X / Y |
+| $5A / $7A | `tad` / `tda` | A -> data bank / data bank -> A |
+| $A7 | `ldaxd (zp),y` | A = PRG ROM[data bank << 16 \| (zp) + Y] |
+| $BF | `ldad abs,x` | A = PRG ROM[data bank << 16 \| abs + X] |
+| $62 | `adx abs` | X = X + mem + C |
 
-The sound CPU does not decrypt opcodes, so this code is plain 6502. The
-emulator's high-level sound emulation recognises this driver by its IRQ
-address ($02A0) and plays the 9 ADPCM samples in banks $21-$31.
+`ldaxd` is how the driver streams samples straight out of PRG ROM: no
+banking and no copying.
+
+Registers used by the driver:
+
+| Address | Use |
+|---|---|
+| $2100/$2101 | sample timer period (the game uses $FAC2) |
+| $2102 | timer control: bit 0 run, bit 1 IRQ |
+| $2103 | timer IRQ acknowledge |
+| $2205/$2206 (+$2204/$2207) | hardware adder (sum of four 16-bit values); set up, never used |
+| $2400/$2401 | hardware ADPCM decoder: point it at an 8-byte channel state; the write to $2401 decodes one nibble |
+| $2402/$2403 | decoder output (sample * volume), $2404 busy |
+| $2800-$2803 | two 16-bit DACs (the driver writes the same value to both) |
+
+Boot: the main CPU uploads the 32-byte boot stub to $1F60, the 1 KiB
+driver to $1900 and the vectors to $1FF4 (reset $1F60, IRQ $02A0). The stub
+copies the driver to $0200 and jumps to its init code.
+
+Driver: every timer IRQ (one output sample), it starts channels whose
+`Snd_Start` bit rose, honours `Snd_Stop`, fetches ADPCM frame headers and
+data bytes from ROM, runs the hardware decoder for each active channel, and
+mixes the 4 outputs with clipping into the DAC. Its main loop restarts
+finished channels that have their loop flag set; that is how the music
+loops.
+
+Sample format: frames of 48 nibbles. Each frame starts with a header byte
+(`$FF` = end of sample) followed by data bytes with 2 nibbles each. The
+decoding itself is done by the hardware.
+
+Checked in Furbtendulator: running this driver on the emulator's real
+sound CPU core (`--set VT369SoundHLE=0`) gives audio that matches its
+high-level emulation (correlation 0.95, loudness within 1% over 10 s).
 
 ## Sources
 

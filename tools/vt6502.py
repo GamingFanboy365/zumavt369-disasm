@@ -53,3 +53,21 @@ for tok in _T.replace('\n', '|').split('|'):
 
 def oplen(op):
     return 1 + MODES[OPS[op][1]][0]
+
+# ---------------------------------------------------------------------------
+# VT369 sound CPU: standard NMOS 6502 plus these extra opcodes (from the
+# NintendulatorNRS / Furbtendulator sound CPU core).  The sound CPU does NOT
+# decrypt opcodes.
+#   PHX/PHY/PLX/PLY   push / pull X and Y (65C02 mnemonics, other opcodes)
+#   TAD / TDA         A -> data bank register / data bank -> A
+#   LDAD  abs,x       A = PRG ROM[(data bank << 16 | abs + X)]
+#   LDAXD (zp),y      A = PRG ROM[(data bank << 16 | (zp) + Y)]
+#   ADX   abs         X = X + mem + C (flags like ADC)
+SOUND_OPS = dict(OPS)
+SOUND_OPS.update({
+    0xC2: ('phx', 'imp'), 0xD2: ('phy', 'imp'),
+    0x3C: ('plx', 'imp'), 0x34: ('ply', 'imp'),
+    0x5A: ('tad', 'imp'), 0x7A: ('tda', 'imp'),
+    0xBF: ('ldad', 'abx'), 0xA7: ('ldaxd', 'izy'),
+    0x62: ('adx', 'abs'),
+})

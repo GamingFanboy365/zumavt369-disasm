@@ -8,4 +8,5 @@
 .include "prg_data.s"
 .include "bank3b.s"
 .include "bank3e.s"
+.include "sndcpu.s"
 .include "bank3f.s"

@@ -71,8 +71,11 @@ smaller OBJ VRAM gets tight.
 ## Sound
 
 The game plays 9 ADPCM samples on 3 channels (`SampleTable`, banks $21-$31).
-Plan: decode them to 8-bit PCM at build time, then mix 3 channels in
-software into Direct Sound A (timer + DMA, about 16 kHz).
+Samples 0 and 1, the music, loop. Plan: decode them to 8-bit PCM at build
+time, then mix 3 channels in software into Direct Sound A (timer + DMA, about
+16 kHz). The original driver (`src/sndcpu.s`) shows exactly what to imitate:
+start/stop/loop behaviour, per-channel volume, and a clipped sum of the
+channels. The sample rate comes from its timer period ($FAC2).
 
 Licensing: this repository is CC0, while NintendulatorNRS/Furbtendulator,
 whose source documents the VT369 ADPCM format, is GPL. Its decoder must not

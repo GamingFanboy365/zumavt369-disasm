@@ -5,7 +5,7 @@ A disassembly of the Zuma game for a VT369-based plug & play / handheld
 It rebuilds into a ROM that is **byte-identical** to the original.
 
 <!-- progress:begin -->
-**Disassembly progress: 63%**
+**Disassembly progress: 64%**
 
 `███████████████████░░░░░░░░░░░`
 
@@ -45,8 +45,8 @@ The VT369 swaps bits 1 and 4 of every opcode byte the CPU fetches; operand
 bytes are not changed. Sources are written as normal 6502. After linking,
 `tools/vtcrypt.py` uses the ld65 debug file to find every instruction and
 scramble its first byte. Code can be edited and moved without bookkeeping.
-Put code for the (non-encrypting) sound CPU in a segment whose name ends in
-`_NOCRYPT`.
+Code for the sound CPU, which does not decrypt, lives in segments whose names end in
+`_NOCRYPT`, and those are left alone.
 
 ## Layout
 
@@ -57,14 +57,16 @@ Put code for the (non-encrypting) sound CPU in a segment whose name ends in
 | `src/prg_data.s` | data banks $00-$31 (`.incbin`) and empty banks |
 | `src/bank3b.s` | bank $3B at $6000: sound CPU interface, sample table |
 | `src/bank3e.s` | bank $3E at $C000: the main program |
+| `src/sndcpu.s` | the sound CPU's boot stub and driver (stored in bank $3E, not encrypted) |
 | `src/bank3f.s` | bank $3F at $E000: vectors |
 | `include/vt369.inc` | hardware register names |
 | `include/ram.inc` | RAM variable names |
+| `include/sound.inc` | sound CPU opcodes (macros), registers and the shared mailbox (`Snd_*` / `SndMB_*`) |
 | `zuma.cfg` | ld65 memory layout (ROM file order) |
 | `tools/vtcrypt.py` | post-link opcode encryption |
 | `tools/vt6502.py` | opcode table and bit swap |
 | `tools/rename.py` | rename a symbol everywhere: `tools/rename.py OldName NewName` |
-| `tools/name_ram.py` | replace raw RAM addresses in code with the names defined in `include/ram.inc` |
+| `tools/name_ram.py` | replace raw RAM addresses in code with the names in `include/ram.inc` / `include/sound.inc` |
 | `tools/status.py` | progress metrics for STATUS.md |
 | `tools/bootstrap_disasm.py` | the tracing disassembler that produced the first sources. The sources are now edited by hand; do not re-run it over them |
 
