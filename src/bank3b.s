@@ -277,11 +277,24 @@ unused_Sound_GetStatus54:
 ; The last entry is cut short after its address; its loop byte is read from
 ; whatever follows (zero fill).  All 9 samples are played.
 SampleTable:
-        .byte   $00,$20,$04,$00,$01,$00,$00,$00,$D1,$EF,$04,$00,$01,$00,$00,$00
-        .byte   $3B,$CC,$05,$00,$00,$00,$00,$00,$4C,$DA,$05,$00,$00,$00,$00,$00
-        .byte   $F8,$FC,$05,$00,$00,$00,$00,$00,$6B,$03,$06,$00,$00,$00,$00,$00
-        .byte   $F7,$09,$06,$00,$00,$00,$00,$00,$C3,$16,$06,$00,$00,$00,$00,$00
-        .byte   $28,$30,$06
+        .faraddr Sample0
+        .byte   $00, $01, $00, $00, $00   ; -, loop flag, -, -, -
+        .faraddr Sample1
+        .byte   $00, $01, $00, $00, $00   ; -, loop flag, -, -, -
+        .faraddr Sample2
+        .byte   $00, $00, $00, $00, $00   ; -, loop flag, -, -, -
+        .faraddr Sample3
+        .byte   $00, $00, $00, $00, $00   ; -, loop flag, -, -, -
+        .faraddr Sample4
+        .byte   $00, $00, $00, $00, $00   ; -, loop flag, -, -, -
+        .faraddr Sample5
+        .byte   $00, $00, $00, $00, $00   ; -, loop flag, -, -, -
+        .faraddr Sample6
+        .byte   $00, $00, $00, $00, $00   ; -, loop flag, -, -, -
+        .faraddr Sample7
+        .byte   $00, $00, $00, $00, $00   ; -, loop flag, -, -, -
+        .faraddr Sample8                 ; last entry: its loop flag is read from
+                                        ; the zero fill that follows
 
 ; $61CA-$7FFF: zero fill (unused space)
         .res    $1E36, $00

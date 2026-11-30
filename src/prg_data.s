@@ -6,11 +6,11 @@
 ; time you build.  No game data is stored in the repository.
 ; Formats: docs/data_formats.md.  Region list: REGIONS in tools/assets.py
 ; (keep this file in the same order).
-; Regions marked "not editable yet" count as opaque in STATUS.md: they can be
-; decoded to WAV (tools/adpcm.py) but there is no encoder to build them back.
+; The samples may change size (edited WAVs are re-encoded): SampleTable in
+; bank3b.s points at the Sample0-Sample8 labels, so it follows them.
 ; =============================================================================
 
-.segment "PRGDATA"
+.segment "PRGDATA"                   ; labels here are ROM offsets (24-bit)
 
 ; $00000-$01FFF  sprites: sprite graphics, 4bpp 16x16
         .incbin "build/data/sprites.bin"
@@ -69,40 +69,47 @@
 ; $411B6-$41FFF  zero fill (unused)
         .res    $0E4A, $00
 
-; $42000-$4EFD0  sample0: ADPCM sample
-        .incbin "build/data/sample0.bin"    ; not editable yet
+; at $42000-$4EFD0  sample0: ADPCM sample
+Sample0:
+        .incbin "build/data/sample0.bin"
 
-; $4EFD1-$5CC3A  sample1: ADPCM sample
-        .incbin "build/data/sample1.bin"    ; not editable yet
+; at $4EFD1-$5CC3A  sample1: ADPCM sample
+Sample1:
+        .incbin "build/data/sample1.bin"
 
-; $5CC3B-$5DA4B  sample2: ADPCM sample
-        .incbin "build/data/sample2.bin"    ; not editable yet
+; at $5CC3B-$5DA4B  sample2: ADPCM sample
+Sample2:
+        .incbin "build/data/sample2.bin"
 
-; $5DA4C-$5FCF7  sample3: ADPCM sample
-        .incbin "build/data/sample3.bin"    ; not editable yet
+; at $5DA4C-$5FCF7  sample3: ADPCM sample
+Sample3:
+        .incbin "build/data/sample3.bin"
 
-; $5FCF8-$6036A  sample4: ADPCM sample
-        .incbin "build/data/sample4.bin"    ; not editable yet
+; at $5FCF8-$6036A  sample4: ADPCM sample
+Sample4:
+        .incbin "build/data/sample4.bin"
 
-; $6036B-$609F6  sample5: ADPCM sample
-        .incbin "build/data/sample5.bin"    ; not editable yet
+; at $6036B-$609F6  sample5: ADPCM sample
+Sample5:
+        .incbin "build/data/sample5.bin"
 
-; $609F7-$616C2  sample6: ADPCM sample
-        .incbin "build/data/sample6.bin"    ; not editable yet
+; at $609F7-$616C2  sample6: ADPCM sample
+Sample6:
+        .incbin "build/data/sample6.bin"
 
-; $616C3-$63027  sample7: ADPCM sample
-        .incbin "build/data/sample7.bin"    ; not editable yet
+; at $616C3-$63027  sample7: ADPCM sample
+Sample7:
+        .incbin "build/data/sample7.bin"
 
-; $63028-$63C44  sample8: ADPCM sample
-        .incbin "build/data/sample8.bin"    ; not editable yet
+; at $63028-$63C44  sample8: ADPCM sample
+Sample8:
+        .incbin "build/data/sample8.bin"
 
-; $63C45-$63FFF  zero fill (unused)
-        .res    $03BB, $00
-
-; $64000-$75FFF  banks $32-$3A: UNUSED, all zero
-        .repeat 9               ; 9 x 8 KiB
-        .res    $2000, $00
-        .endrepeat
+SamplesEnd:
+; Free space up to $75FFF (end of bank $3A): filled with zeros by ld65
+; (MEMORY PRG00 in zuma.cfg).  In the original ROM the samples end at $63C44,
+; so $63C45-$75FFF (about 73 KiB) is free for longer samples; ld65 reports
+; an overflow if they ever need more.
 
 .segment "PRGEMPTY"
 ; $78000-$7BFFF  banks $3C-$3D: UNUSED, all zero.  Mapped at $8000-$BFFF at

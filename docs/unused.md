@@ -85,12 +85,12 @@ only part of it.
 
 | ROM range | Size | Notes |
 |---|---|---|
-| $64000-$75FFF (banks $32-$3A) | 72 KiB | all zero |
+| $63C45-$75FFF (rest of bank $31, banks $32-$3A) | 73 KiB | all zero; now used as room for longer samples |
 | $761CA-$77FFF (bank $3B after the sound interface code) | 7.6 KiB | all zero |
 | $78000-$7BFFF (banks $3C-$3D) | 16 KiB | all zero; mapped at $8000-$BFFF at reset |
 | $7D81D-$7DFFF (end of bank $3E) | 2 KiB | all zero |
 | $7E000-$7FFF9 (bank $3F) | 8 KiB | all zero apart from the vectors |
-| zero space at the end of data | | after the sprites ($01000-$01FFF, 4 KiB = 32 empty sprite slots), after each stage's tiles ($0F9C0-, $1E400-, $2D800-, $3C400-: 26-113 empty tile slots), after the paths ($411B6-$41FFF) and after the samples ($63C45-$63FFF). All confirmed unused now that the formats are known. |
+| zero space at the end of data | | after the sprites ($01000-$01FFF, 4 KiB = 32 empty sprite slots), after each stage's tiles ($0F9C0-, $1E400-, $2D800-, $3C400-: 26-113 empty tile slots) and after the paths ($411B6-$41FFF). All confirmed unused now that the formats are known. |
 
 ## Unused graphics
 

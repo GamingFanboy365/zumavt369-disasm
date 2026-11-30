@@ -4,13 +4,19 @@
     assets.py extract baserom.nes assets/ [--adpcm-table FILE]
                                               ROM -> editable files (+ previews)
     assets.py build assets/ build/data/       editable files -> .bin for the ROM
+    assets.py wavs assets/ --adpcm-table FILE add sound/sampleN.wav for editing
     assets.py report baserom.nes              unused tiles / sprites
 
 extract also writes previews/ (not used by the build): every sprite in all
 four palettes, each stage's background, and each path drawn over it.  With
 --adpcm-table (or the ADPCM_TABLE environment variable) it also decodes
-each sample to sound/sampleN.wav for listening; see tools/adpcm.py for the
-table file.  The WAVs are previews: the build uses the .adpcm files.
+each sample to sound/sampleN.wav; see tools/adpcm.py for the table file.
+
+Samples: if sound/sampleN.wav exists and still decodes-equal to
+sampleN.adpcm, the build uses the .adpcm bytes unchanged (several encodings
+give the same sound, so this keeps the ROM identical).  If the WAV was edited,
+or there is no .adpcm, the build encodes the WAV; that needs the step table
+(ADPCM_TABLE).  Samples may change length.
 
 Every data region of PRG ROM banks $00-$31 is listed once in REGIONS, and both
 directions use that list, so `make` (which builds the ROM from the
@@ -28,9 +34,10 @@ Editable formats:
                    high bits of a tile number live in the attribute table, so
                    all four tiles of each 16x16 block must share them.
   stage/path*.csv  path: one "y,x" screen position per path step.
-  sound/*.adpcm    raw VT369 ADPCM samples (25-byte frames, $FF end marker).
-                   Decoded to .wav only with an external step table, and not
-                   re-encoded: see tools/adpcm.py and docs/data_formats.md.
+  sound/*.adpcm    VT369 ADPCM samples (25-byte frames, $FF end marker).
+  sound/*.wav      optional: the same samples as WAV (mono 16-bit 8002 Hz),
+                   edited and re-encoded with the user's step table; see
+                   tools/adpcm.py and docs/data_formats.md.
 """
 import os, struct, sys
 
@@ -274,7 +281,7 @@ def extract(rom_path, root, adpcm_table=None):
         elif kind == 'adpcm':
             write(out, check_adpcm(data, name))
             if adpcm_table:
-                adpcm.write_wav(out[:-len('.adpcm')] + '.wav', adpcm.decode(data, adpcm_table))
+                write_wav_from_adpcm(out, adpcm_table)
     previews(prg, region, pals, os.path.join(root, 'preview'))
     write(os.path.join(root, '.extracted'), 'extracted from %s\n' % os.path.basename(rom_path))
     print('assets: extracted %d regions to %s' % (sum(1 for r in REGIONS if r[3] != 'zero'), root))
@@ -300,14 +307,79 @@ def build(root, outdir):
                 elif kind == 'path':
                     data = csv_to_path(open(src).read())
                 elif kind == 'adpcm':
-                    data = check_adpcm(open(src, 'rb').read(), name)
+                    data = build_sample(src, name)
             except (ValueError, OSError) as e:
                 raise SystemExit('assets: %s: %s' % (src, e))
-            if len(data) != size:
-                # Sizes are fixed for now: the code points at fixed addresses.
+            if len(data) != size and kind != 'adpcm':
+                # Fixed sizes: the code points at these regions by address.
+                # (Samples are found through labels and may change size.)
                 raise SystemExit('assets: %s is %d bytes, must be %d' % (src, len(data), size))
         write(os.path.join(outdir, name + '.bin'), data)
     write(os.path.join(outdir, '.built'), 'ok\n')
+
+
+_table = []
+
+
+def step_table():
+    """The ADPCM step table from $ADPCM_TABLE, or None."""
+    if not _table:
+        path = os.environ.get('ADPCM_TABLE')
+        _table.append(adpcm.load_table(path) if path else None)
+    return _table[0]
+
+
+def build_sample(adpcm_path, name):
+    wav = adpcm_path[:-len('.adpcm')] + '.wav'
+    have_adpcm = os.path.exists(adpcm_path)
+    if not os.path.exists(wav):
+        return check_adpcm(open(adpcm_path, 'rb').read(), name)
+    table = step_table()
+    if table is None:
+        if not have_adpcm:
+            raise ValueError('only %s exists; encoding it needs ADPCM_TABLE (see tools/adpcm.py)' % wav)
+        if wav_hashes(os.path.dirname(wav)).get(os.path.basename(wav)) != file_hash(wav):
+            print('assets: warning: %s was edited, but ADPCM_TABLE is not set, '
+                  'so the original sample is used' % wav)
+        return check_adpcm(open(adpcm_path, 'rb').read(), name)
+    target = adpcm.read_wav8(wav)
+    if have_adpcm:
+        data = check_adpcm(open(adpcm_path, 'rb').read(), name)
+        if adpcm.decode8(data, table) == target:
+            return data                              # unchanged: keep the original bytes
+    print('assets: encoding %s' % wav)
+    return check_adpcm(adpcm.encode(target, table), name)
+
+
+HASHES = 'wav_hashes.txt'      # sound/: hashes of the WAVs as written, to spot edits
+
+
+def file_hash(path):
+    import hashlib
+    return hashlib.sha1(open(path, 'rb').read()).hexdigest()
+
+
+def wav_hashes(sound_dir):
+    p = os.path.join(sound_dir, HASHES)
+    if not os.path.exists(p):
+        return {}
+    return dict(l.split() for l in open(p) if l.strip())
+
+
+def write_wav_from_adpcm(adpcm_path, table):
+    wav = adpcm_path[:-len('.adpcm')] + '.wav'
+    adpcm.to_wav(open(adpcm_path, 'rb').read(), table, wav)
+    d = os.path.dirname(wav)
+    h = wav_hashes(d)
+    h[os.path.basename(wav)] = file_hash(wav)
+    write(os.path.join(d, HASHES), ''.join('%s %s\n' % kv for kv in sorted(h.items())))
+
+
+def wavs(root, table):
+    for name, a, b, kind, extra in REGIONS:
+        if kind == 'adpcm':
+            write_wav_from_adpcm(path_of(root, name, kind), table)
+    print('assets: wrote sound/*.wav in %s' % root)
 
 
 def render_stage(prg, region, pals, st):
@@ -396,6 +468,8 @@ def main():
                 raise SystemExit(__doc__)
             table = sys.argv[5]
         extract(sys.argv[2], sys.argv[3], adpcm.load_table(table) if table else None)
+    elif cmd == 'wavs' and len(sys.argv) == 5 and sys.argv[3] == '--adpcm-table':
+        wavs(sys.argv[2], adpcm.load_table(sys.argv[4]))
     elif cmd == 'build' and len(sys.argv) == 4:
         build(sys.argv[2], sys.argv[3])
     elif cmd == 'report':

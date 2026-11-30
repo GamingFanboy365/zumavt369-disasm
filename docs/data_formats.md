@@ -24,8 +24,8 @@ python3 tools/assets.py report baserom.nes    # tile / sprite usage
 | $3E160 / $3E63C / $3EB18 / $3EFF8 | stage 0-3 nametables (1 KiB each) | `stage/stageN_nt.txt` |
 | $3F3F8 / $3FA38 / $4022A / $40976 | stage 0-3 paths | `stage/pathN.csv` |
 | $411B6-$41FFF | zero | |
-| $42000-$63C44 | 9 ADPCM samples | `sound/sampleN.adpcm` |
-| $63C45-$63FFF | zero | |
+| $42000-$63C44 | 9 ADPCM samples (may change size) | `sound/sampleN.adpcm`, optionally `sound/sampleN.wav` |
+| $63C45-$75FFF | free (zero), room for longer samples | |
 
 Bank $1F (CPU $8000 when mapped) holds, back to back, the sprite palette,
 then for each stage its palette and nametable, then the paths, which run on
@@ -128,10 +128,16 @@ ADPCM decoder. A sample is a series of **25-byte frames** followed by a single
 | 1-24 | 48 nibbles of sample data, low nibble first |
 
 The 9 samples lie back to back with no gaps. `assets.py` checks this
-structure and stores the samples as they are (`.adpcm`). The build uses those
-files, because there is no encoder yet.
+structure and stores the samples as they are (`sound/sampleN.adpcm`).
 
-### Listening: decoding to WAV
+Samples can be edited as WAV (below). They are placed by label (`Sample0`-`Sample8` in
+`src/prg_data.s`; `SampleTable` uses `.faraddr` to them), so an edited
+sample may be longer or shorter. After the samples there are about 73 KiB of
+free space up to the end of bank $3A ($63C45-$75FFF in the original). The
+sound CPU reads samples with 24-bit addresses, so bank boundaries do not
+matter, and ld65 reports an error if they would overflow.
+
+### Decoding to WAV and editing
 
 The full decoding rules are in [adpcm_spec.md](adpcm_spec.md): row
 adjustment, four predictors, 8-bit wrap, volume, and 8,002 Hz output. The
@@ -141,8 +147,27 @@ source, and this repository is CC0. You supply it at run time:
 
 ```bash
 make dump ADPCM_TABLE=path/to/ADPCM_VT369.cpp          # adds dump/sound/sampleN.wav
-python3 tools/adpcm.py --table FILE in.adpcm out.wav   # one sample
+make wavs ADPCM_TABLE=path/to/ADPCM_VT369.cpp          # adds assets/sound/sampleN.wav for editing
+make ADPCM_TABLE=path/to/ADPCM_VT369.cpp               # build, encoding edited WAVs
+python3 tools/adpcm.py decode --table FILE in.adpcm out.wav
+python3 tools/adpcm.py encode --table FILE in.wav out.adpcm
 ```
+
+WAVs are mono, 16-bit, 8002 Hz, with the 8-bit sample values times 256.
+The encoder also takes other WAVs: it mixes stereo down, resamples other rates
+and widens 8-bit. When building, a WAV that still decodes-equal to its
+`.adpcm` uses the original bytes. Different ADPCM bytes can give the same
+sound, so re-encoding would change the ROM for nothing. Edited WAVs are
+encoded. Without `ADPCM_TABLE` the build uses the `.adpcm` files and warns
+about edited WAVs; it tells them apart by hashes recorded in
+`sound/wav_hashes.txt` when the WAVs were written.
+
+The encoder tries all 255 usable frame headers ($FF ends the sample), picks
+the nearest code for each nibble in turn, and keeps the header with the least
+squared error. Re-encoding a decoded sample gives exactly the same audio.
+A new 100 Hz-3 kHz sweep comes out at about 27 dB signal-to-noise; 4-bit ADPCM
+at 8 kHz cannot do much better near 4 kHz. Encoding the 13-second music takes
+a few seconds (it uses numpy, which only encoding needs).
 
 `FILE` is NintendulatorNRS / Furbtendulator's `ADPCM_VT369.cpp`, from which
 only the 256 numbers after `stepTable` are read, or a text file with the 256
@@ -153,15 +178,22 @@ How the GPL source was kept out:
   implementer that never saw any emulator source (a clean-room
   implementation). It matches a first, reference decoder sample for sample on
   all 9 samples.
+- The encoder is original work written from the same spec. Emulators only
+  decode, so there is nothing to copy.
 - The step table is only read from your file at run time. The repository
   contains none of its values (checked), and decoded WAVs are only written
   where you ask, such as `dump/`, which is gitignored.
 - Hardware facts learned from the emulator source (registers, formats) are
   described in our own words in these docs. No code was copied.
 
-Checked: the decoded level music and start jingle, mixed, match Furbtendulator's
-own audio output with a correlation of 0.86. At the wrong rate (4 kHz) the
-correlation falls to 0.07.
+Checked:
+- The decoded level music and start jingle, mixed, match Furbtendulator's own
+  audio output with a correlation of 0.86 (0.07 at the wrong rate).
+- A ROM with the fire sound replaced by an encoded sweep (5 times longer,
+  so all later samples move): Furbtendulator plays the sweep when firing, the
+  next sample on that channel plays correctly from its new address, and the
+  audio before the shot and the game state after it are identical to the
+  original's.
 
 | Sample | Frames | Use |
 |---|---|---|

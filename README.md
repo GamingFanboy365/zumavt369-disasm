@@ -5,9 +5,9 @@ A disassembly of the Zuma game for a VT369-based plug & play / handheld
 It rebuilds into a ROM that is **byte-identical** to the original.
 
 <!-- progress:begin -->
-**Disassembly progress: 88%**
+**Disassembly progress: 98%**
 
-`██████████████████████████░░░░`
+`█████████████████████████████░`
 
 Byte-identical rebuild: yes. Details and how the percentage is computed: [STATUS.md](STATUS.md).
 <!-- progress:end -->
@@ -37,11 +37,13 @@ make            # builds build/zuma.nes and checks its SHA-1
 make status     # rebuilds and updates the progress table in STATUS.md
 make dump       # dumps all sprites, tiles, palettes, paths and samples, plus previews, into dump/
 make dump ADPCM_TABLE=path/to/ADPCM_VT369.cpp   # ...and the samples as WAV
+make wavs ADPCM_TABLE=path/to/ADPCM_VT369.cpp   # put the samples in assets/ as WAV to edit them
 ```
 
 No game data is stored in the repository. The first `make` extracts it from
 `baserom.nes` into `assets/` as editable files: indexed PNG tile sheets, GIMP
-palettes, nametable and path text files, and raw ADPCM samples. Every build
+palettes, nametable and path text files, and the ADPCM samples, optionally
+as WAV (`make wavs`). Every build
 converts them back (`tools/assets.py`). Edit the files in `assets/` to mod the
 game; the SHA-1 check will then report a difference, as it should.
 `make dump` writes a fresh copy (with previews: every sprite in all four
@@ -77,7 +79,7 @@ Code for the sound CPU, which does not decrypt, lives in segments whose names en
 | `tools/rename.py` | rename a symbol everywhere: `tools/rename.py OldName NewName` |
 | `tools/name_ram.py` | replace raw RAM addresses in code with the names in `include/ram.inc` / `include/sound.inc` |
 | `tools/assets.py` | data converter: `extract` (ROM -> editable files + previews), `build` (files -> binary), `report` (tile/sprite usage) |
-| `tools/adpcm.py` | ADPCM -> WAV decoder (clean-room; the step table is read from a file you supply, see docs/data_formats.md) |
+| `tools/adpcm.py` | ADPCM <-> WAV decoder (clean-room) and encoder; the step table is read from a file you supply, see docs/data_formats.md |
 | `tools/status.py` | progress metrics for STATUS.md |
 | `tools/bootstrap_disasm.py` | the tracing disassembler that produced the first sources. The sources are now edited by hand; do not re-run it over them |
 

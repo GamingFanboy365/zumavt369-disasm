@@ -115,6 +115,10 @@ def main():
                     if w and w.group(1) in ram_names:
                         named_ram += 1
 
+    # Space the linker fills (e.g. after the samples) has no source line.
+    rom = os.path.join(os.path.dirname(os.path.abspath(dbg)), 'zuma.nes')
+    if os.path.exists(rom):
+        sizes['fill'] += max(0, os.path.getsize(rom) - 16 - sum(sizes.values()))
     total = sum(sizes.values())
     analysed = sizes['code'] + sizes['data'] + sizes['fill']
     nonempty = total - sizes['fill']
@@ -164,7 +168,7 @@ def main():
         '| &nbsp;&nbsp;code (disassembled instructions) | %d bytes |' % sizes['code'],
         '| &nbsp;&nbsp;data (`.byte`/`.word` tables in source) | %d bytes |' % sizes['data'],
         '| &nbsp;&nbsp;zero fill / empty space | %d bytes |' % sizes['fill'],
-        '| &nbsp;&nbsp;opaque (`.incbin` not yet editable: the ADPCM samples, decodable but no encoder) | %d bytes |' % sizes['opaque'],
+        '| &nbsp;&nbsp;opaque (`.incbin` without an editable format) | %d bytes |' % sizes['opaque'],
         '| Instructions | %d (%d of them in unused code) |' % (ins, unused_ins),
         '| Labels named by hand | %d / %d (%s) |' % (named, labels, pct(named, labels)),
         '| &nbsp;&nbsp;of which auto-named branch targets left | %d |' % branch_auto,
