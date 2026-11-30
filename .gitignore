@@ -1,0 +1,5 @@
+*.nes
+!/src/**/*.nes
+build/
+__pycache__/
+*.pyc
